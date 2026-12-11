@@ -708,6 +708,36 @@ canvas.wind { position: absolute; pointer-events: none; z-index: 2; }
 .try .try-note { margin: 1.4rem 0 0; font-size: .92rem; color: var(--on-night-2); max-width: 36rem; }
 .side-foot .get-app { text-decoration: none; }
 
+/* research agents: answers with proof (APEX) */
+.ask-a { display: grid; gap: .6rem; max-width: 44rem; }
+.ask-a p { margin: 0; line-height: 1.6; }
+.ask-steps b { font-weight: 600; color: var(--ink); margin-right: .2rem; }
+.ask-list { margin: 0; padding-left: 1.15rem; display: grid; gap: .3rem; line-height: 1.55; }
+.ask-list li::marker { color: var(--sky); }
+.ask-refuse { font-weight: 550; }
+.ask-unknown, .ask-other, .ask-warn { color: var(--ink-2); }
+.ask-other b { color: var(--ink); font-weight: 600; }
+.ask-warn { font-size: .92rem; }
+.ask-hide { opacity: 0; transform: translateY(6px); }
+.ask-show { opacity: 1; transform: none; transition: opacity 320ms var(--ease-out, ease-out), transform 320ms var(--ease-out, ease-out); }
+details.proof { margin-top: .25rem; border-top: 1px solid var(--rule); padding-top: .55rem; }
+details.proof summary { cursor: pointer; color: var(--ink-2); font-size: .92rem; list-style: none; display: inline-flex; align-items: center; gap: .4rem; }
+details.proof summary::-webkit-details-marker { display: none; }
+details.proof summary::before { content: ""; width: .45rem; height: .45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 200ms ease; }
+details.proof[open] summary::before { transform: rotate(45deg); }
+details.proof summary:hover, details.proof summary:focus-visible { color: var(--ink); }
+.proof-body { font-size: .9rem; color: var(--ink-2); display: grid; gap: .35rem; padding: .6rem 0 .2rem; }
+.proof-body h4 { margin: .55rem 0 0; font-size: .9rem; font-weight: 600; color: var(--ink); }
+.proof-body ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .2rem; }
+.proof-body p { line-height: 1.5; }
+.proof-ev { border-collapse: collapse; width: 100%; max-width: 36rem; font-variant-numeric: tabular-nums; }
+.proof-ev td { padding: .28rem .9rem .28rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.proof-ev td:nth-child(2) { white-space: nowrap; }
+.proof-ev td:last-child { text-align: right; color: var(--ink); padding-right: 0; white-space: nowrap; }
+.proof-src, .proof-ledger { font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) { .ask-show { transition: none; } }
+@media (max-width: 560px) { .proof-ev td { padding-right: .5rem; } .proof-ev td:nth-child(2) { white-space: normal; } }
+
 </style>
 </head>
 <body>
@@ -4368,7 +4398,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     try {
       const p = CW.prefs();
       const r = window.CrosswindEngine.run(h, Object.assign({}, window.CrosswindEngine.DEFAULTS, { target: (+p.level || 15) / 100, years: "10" }));
-      rule = { level: +p.level || 15, weight: r.today.weight, vol: r.today.vol, from: r.source.first, to: r.source.last,
+      rule = { raw: r, level: +p.level || 15, weight: r.today.weight, vol: r.today.vol, from: r.source.first, to: r.source.last,
         rule: r.stats.strategy, hold: r.stats.hold, endRule: r.series.equity[r.series.equity.length - 1], endHold: r.series.hold[r.series.hold.length - 1] };
     } catch (e) { rule = null; }
     const spy = Data.get("SPY") && sym !== "SPY" ? yearlySwing(Data.get("SPY")) : null;
@@ -4382,7 +4412,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
       high: { price: c[hi], date: h.dates[hi], below: c[n - 1] / c[hi] - 1 }, low: { price: c[lo], date: h.dates[lo] },
       high52: { price: c[hi52], date: h.dates[hi52] }, low52: { price: c[lo52], date: h.dates[lo52] },
       swing: yearlySwing(h), spySwing: spy, falls: biggestFalls(h).map((f) => ({ depth: f.depth, peak: h.dates[f.peak], trough: h.dates[f.trough], back: f.back == null ? null : h.dates[f.back] })),
-      years: calendarYears(h, true), source: h.source || {}, rule,
+      years: calendarYears(h, true), source: h.source || {}, rule, h: h, P: perYear(h),
     };
   }
   function changeOverClose(h, days) {
@@ -4499,197 +4529,1005 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
 })();
 
 </script>
-<script data-src="ask.js">
-/* The research agents: answer questions about the ticker open on the Research page, using only the
-   numbers the page has already worked out (CW.researchFacts in research.js). Rule-based, no AI and no
-   key. Each answer shows the agent working through a few steps first and is complete within 5 seconds. */
-(function () {
+<script data-src="apex.js">
+/* APEX: the deterministic core under Crosswind's research agents.
+   - Analytics: every number the agents can state, computed from Yahoo daily closes, each with the
+     dates and values it came from (evidence).
+   - Integrity checks: stale, broken, duplicated or implausible data. A failed "block" check stops
+     answers that depend on it.
+   - Constitution: rules enforced by code on every answer before it is shown. No agent can override
+     them, and agreement between agents doesn't count as proof.
+   - Ledger: every published answer is appended to a hash chain, so past answers can't be quietly changed.
+   Pure functions, no DOM: runs in the browser (window.CrosswindApex) and in Node (tests). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.CrosswindApex = factory();
+})(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  const CW = window.CW, $ = CW.$;
-  const log = $("ask-log"), form = $("ask-form"), input = $("ask-q"), chips = $("ask-chips");
-  let facts = null, busy = false, forSym = null;
+  const DAY = 864e5;
+  const T = (iso) => Date.parse(String(iso).slice(0, 10) + "T00:00:00Z");
 
-  const esc = CW.esc, b = (x) => "<b>" + esc(x) + "</b>";
-  const money = (v) => CW.money(v, facts.currency);
-  const date = (iso) => CW.date(iso);
-  const pct0 = (v) => Math.round(v * 100) + "%";
-  const ch = (v) => (v == null ? null : (v >= 0 ? "up " : "down ") + CW.fall(v, 1));
-  const NOT_ADVICE = " This is what the numbers show, not financial advice.";
+  /* ------------------------------------------------------------------ integrity checks */
+  // severity: "block" stops dependent answers, "warn" is shown with them.
+  function integrity(h, nowMs) {
+    const out = [], n = h && h.dates ? h.dates.length : 0;
+    const add = (id, ok, severity, text, detail) => out.push({ id, ok, severity, text, detail: detail || null });
+    add("enough", n >= 30, "block", n >= 30 ? n.toLocaleString("en-US") + " daily closes, enough to measure." : "Only " + n + " daily closes: too few to measure anything reliably.");
+    if (!n) return out;
+    let bad = -1, order = -1, dup = -1;
+    for (let i = 0; i < n; i++) {
+      const c = h.close[i], a = h.adjclose[i];
+      if (bad < 0 && !(isFinite(c) && c > 0 && isFinite(a) && a > 0)) bad = i;
+      if (i && order < 0 && h.dates[i] < h.dates[i - 1]) order = i;
+      if (i && dup < 0 && h.dates[i] === h.dates[i - 1]) dup = i;
+    }
+    add("values", bad < 0, "block", bad < 0 ? "Every price is a positive number." : "A broken price on " + h.dates[bad] + " (" + h.close[bad] + ").", bad < 0 ? null : { index: bad });
+    add("order", order < 0, "block", order < 0 ? "Dates run in order." : "Dates out of order at " + h.dates[order] + ".");
+    add("duplicates", dup < 0, "block", dup < 0 ? "No date appears twice." : "The date " + h.dates[dup] + " appears twice.");
+    // biggest gap between closes (weekends and holidays are normal; weeks are not)
+    let gap = 0, gapAt = 0;
+    for (let i = 1; i < n; i++) { const g = (T(h.dates[i]) - T(h.dates[i - 1])) / DAY; if (g > gap) { gap = g; gapAt = i; } }
+    add("gaps", gap <= 10, "warn", gap <= 10 ? "No missing stretches (longest gap " + Math.round(gap) + " days)." : "A " + Math.round(gap) + "-day gap with no prices before " + h.dates[gapAt] + ".", { days: gap, at: h.dates[gapAt] });
+    // implausible one-day jumps in the adjusted series (splits are already adjusted out)
+    const crypto = h.meta && h.meta.type === "CRYPTOCURRENCY";
+    const limit = crypto ? 0.6 : 0.45;
+    let jumps = [];
+    for (let i = 1; i < n; i++) { const r = h.adjclose[i] / h.adjclose[i - 1] - 1; if (Math.abs(r) > limit) jumps.push({ date: h.dates[i], move: r }); }
+    add("jumps", jumps.length === 0, "warn", jumps.length ? jumps.length + " one-day move" + (jumps.length > 1 ? "s" : "") + " bigger than " + Math.round(limit * 100) + "% (" + jumps.slice(0, 3).map((j) => (j.move > 0 ? "+" : "−") + Math.abs(j.move * 100).toFixed(0) + "% on " + j.date).join(", ") + (jumps.length > 3 ? ", …" : "") + "). Usually real news, sometimes a data error; we keep them in and flag them." : "No implausible one-day jumps.", jumps.slice(0, 5));
+    // freshness: last close vs today (markets close weekends, so allow 5 days, crypto 3)
+    const age = nowMs ? Math.floor((nowMs - T(h.dates[n - 1])) / DAY) : 0;
+    const fresh = crypto ? 3 : 5;
+    add("fresh", age <= fresh, age > 45 ? "block" : "warn",
+      age <= fresh ? "Latest close is " + h.dates[n - 1] + ", current." : "Latest close is " + h.dates[n - 1] + ", " + age + " days old." + (age > 45 ? " Too old to describe today." : ""), { age });
+    // dividends/adjustment sanity: adjusted can't exceed close by much at the end
+    const endRatio = h.adjclose[n - 1] / h.close[n - 1];
+    add("adjusted", Math.abs(endRatio - 1) < 0.02, "warn", Math.abs(endRatio - 1) < 0.02 ? "Adjusted and plain closes agree on the latest day." : "Adjusted and plain closes disagree on the latest day by " + Math.abs((endRatio - 1) * 100).toFixed(1) + "%.");
+    return out;
+  }
+  const blocked = (checks) => checks.filter((c) => !c.ok && c.severity === "block");
 
-  /* ---------- reading the question ---------- */
-  const has = (q, ...words) => words.some((w) => (w instanceof RegExp ? w.test(q) : q.includes(w)));
-  function period(q) {
+  /* ------------------------------------------------------------------ analytics */
+  function analyze(h, opts) {
+    opts = opts || {};
+    const n = h.dates.length, a = h.adjclose, c = h.close, d = h.dates;
+    const P = opts.perYear || (h.meta && h.meta.type === "CRYPTOCURRENCY" ? 365 : 252);
+    const t = d.map(T), last = n - 1, src = sourceLine(h);
+    const ev = (what, i, value, extra) => Object.assign({ what, date: d[i], value, source: src }, extra || {});
+    const at = (ms) => { let lo = 0, hi = last; if (ms < t[0]) return -1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (t[m] <= ms) lo = m; else hi = m - 1; } return lo; };
+    const after = (ms) => { let lo = 0, hi = last; if (ms > t[last]) return -1; while (lo < hi) { const m = (lo + hi) >> 1; if (t[m] >= ms) hi = m; else lo = m + 1; } return lo; };
+    const back = (days) => { const i = at(t[last] - days * DAY); return i < 0 || t[0] > t[last] - days * DAY ? -1 : i; };
+    const ret = (i, j, arr) => (arr || a)[j] / (arr || a)[i] - 1;
+    const logr = new Float64Array(n); for (let i = 1; i < n; i++) logr[i] = Math.log(a[i] / a[i - 1]);
+    const volBetween = (i, j) => { const k = j - i; if (k < 20) return null; let s = 0, q = 0; for (let x = i + 1; x <= j; x++) { s += logr[x]; q += logr[x] * logr[x]; } const m = s / k; return Math.sqrt(Math.max(0, (q - k * m * m) / (k - 1)) * P); };
+    const volDays = (days) => { const i = back(days); return i < 0 ? null : volBetween(i, last); };
+    function ewma(lambda) { let v = null; for (let i = 1; i < n; i++) { const r2 = logr[i] * logr[i]; v = v == null ? r2 : lambda * v + (1 - lambda) * r2; } return v == null ? null : Math.sqrt(v * P); }
+    function downside(i0) { let q = 0, k = 0; for (let x = i0 + 1; x <= last; x++) { const r = logr[x]; if (r < 0) q += r * r; k++; } return k > 20 ? Math.sqrt(q / k * P) : null; }
+
+    // drawdown episodes on adjusted closes (total return)
+    function episodes(arr) {
+      const out = []; let peak = 0, trough = 0;
+      for (let i = 1; i <= n; i++) {
+        const done = i === n || arr[i] >= arr[peak];
+        if (i < n && arr[i] < arr[trough]) trough = i;
+        if (done) { if (trough > peak) out.push({ peak, trough, back: i < n ? i : null, depth: arr[trough] / arr[peak] - 1 }); if (i < n) { peak = i; trough = i; } }
+      }
+      return out;
+    }
+    const eps = episodes(a).filter((e) => e.depth <= -0.05).sort((x, y) => x.depth - y.depth);
+    const epsPrice = episodes(c).filter((e) => e.depth <= -0.05).sort((x, y) => x.depth - y.depth);
+    let athI = 0; for (let i = 1; i < n; i++) if (a[i] >= a[athI]) athI = i;
+    let hiC = 0, loC = 0; for (let i = 1; i < n; i++) { if (c[i] > c[hiC]) hiC = i; if (c[i] < c[loC]) loC = i; }
+    const y1 = back(365);
+    let hi52 = y1 < 0 ? 0 : y1, lo52 = hi52; for (let i = hi52; i < n; i++) { if (c[i] > c[hi52]) hi52 = i; if (c[i] < c[lo52]) lo52 = i; }
+
+    // calendar years and months (total return, from the previous period's last close)
+    function periods(keyLen) {
+      const out = []; let start = 0, key = d[0].slice(0, keyLen);
+      for (let i = 1; i <= n; i++) {
+        if (i === n || d[i].slice(0, keyLen) !== key) {
+          const base = start === 0 ? 0 : start - 1;
+          out.push({ key, from: base, to: i - 1, change: a[i - 1] / a[base] - 1, partial: start === 0 || (i === n) });
+          if (i < n) { start = i; key = d[i].slice(0, keyLen); }
+        }
+      }
+      // the last period is complete if it ends near its calendar end
+      const L = out[out.length - 1];
+      if (L) L.partial = keyLen === 4 ? d[last].slice(5) < "12-24" : true;
+      if (out[0] && keyLen === 4) out[0].partial = d[0].slice(5) > "01-07";
+      if (out[0] && keyLen === 7) out[0].partial = +d[0].slice(8) > 7;
+      return out;
+    }
+    const years = periods(4), months = periods(7);
+    const fullMonths = months.filter((m) => !m.partial), fullYears = years.filter((y) => !y.partial);
+
+    // single days
+    const daysList = []; for (let i = 1; i < n; i++) daysList.push({ i, r: a[i] / a[i - 1] - 1 });
+    const sortedDays = daysList.slice().sort((x, y) => y.r - x.r);
+    const upShare = (i0) => { let u = 0, k = 0; for (let x = i0 + 1; x <= last; x++) { k++; if (a[x] > a[x - 1]) u++; } return k ? u / k : null; };
+    const bigMoves = (i0, th) => { let k = 0, m = 0; for (let x = i0 + 1; x <= last; x++) { m++; if (Math.abs(a[x] / a[x - 1] - 1) >= th) k++; } return m ? k / m : null; };
+
+    // streaks
+    let cur = 0; for (let i = last; i > 0; i--) { const s = Math.sign(a[i] - a[i - 1]); if (!s) break; if (!cur) cur = s; else if (s !== Math.sign(cur)) break; else cur += s; }
+    let bestUp = { len: 0, end: 0 }, bestDown = { len: 0, end: 0 }, run = 0;
+    for (let i = 1; i < n; i++) { const s = Math.sign(a[i] - a[i - 1]); run = s > 0 ? (run > 0 ? run + 1 : 1) : s < 0 ? (run < 0 ? run - 1 : -1) : 0; if (run > bestUp.len) bestUp = { len: run, end: i }; if (-run > bestDown.len) bestDown = { len: -run, end: i }; }
+
+    // moving averages on plain closes
+    const sma = (k) => { if (n < k) return null; let s = 0; for (let i = n - k; i < n; i++) s += c[i]; return s / k; };
+    let cross = null;
+    if (n > 260) { // most recent 50/200-day cross
+      let s50 = 0, s200 = 0; const m50 = [], m200 = [];
+      for (let i = 0; i < n; i++) { s50 += c[i]; s200 += c[i]; if (i >= 50) s50 -= c[i - 50]; if (i >= 200) s200 -= c[i - 200]; m50[i] = i >= 49 ? s50 / 50 : null; m200[i] = i >= 199 ? s200 / 200 : null; }
+      for (let i = last; i > 200; i--) { const now = m50[i] > m200[i], before = m50[i - 1] > m200[i - 1]; if (now !== before) { cross = { i, up: now }; break; } }
+    }
+
+    // seasonality: average full-month change by calendar month (needs 3+ samples each)
+    const byMonth = Array.from({ length: 12 }, () => []);
+    fullMonths.forEach((m) => byMonth[+m.key.slice(5) - 1].push(m.change));
+    const season = byMonth.map((xs, k) => ({ month: k + 1, n: xs.length, avg: xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null, upShare: xs.length ? xs.filter((x) => x > 0).length / xs.length : null }));
+
+    // range of outcomes over a horizon, from every overlapping window in the history
+    function windows(days) {
+      const out = []; let j = 0;
+      for (let i = 0; i < n; i++) { const target = t[i] + days * DAY; while (j < n && t[j] < target) j++; if (j >= n) break; out.push(a[j] / a[i] - 1); }
+      if (out.length < 30) return null;
+      const s = out.slice().sort((x, y) => x - y), q = (p) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+      return { days, count: out.length, p5: q(0.05), p25: q(0.25), p50: q(0.5), p75: q(0.75), p95: q(0.95), worst: s[0], best: s[s.length - 1], lossShare: out.filter((x) => x < 0).length / out.length, years: (t[last] - t[0]) / DAY / 365.25 };
+    }
+
+    const cagr = (i) => { if (i < 0) return null; const yrs = (t[last] - t[i]) / DAY / 365.25; return yrs > 0.9 ? Math.pow(a[last] / a[i], 1 / yrs) - 1 : null; };
+
+    return {
+      n, P, d, a, c, t, last, src, ev, at, after, back, ret, volBetween, volDays, windows, cagr,
+      first: 0,
+      vol: { m1: volDays(30), m3: volDays(91), y1: volDays(365), y5: volDays(1826), all: volBetween(0, last), ewma: ewma(0.94), down1y: y1 < 0 ? null : downside(y1) },
+      eps, epsPrice, athI, hiC, loC, hi52, lo52, y1,
+      drawNow: a[last] / a[athI] - 1,
+      years, months, fullYears, fullMonths, season,
+      bestDays: sortedDays.slice(0, 5), worstDays: sortedDays.slice(-5).reverse(),
+      upShareAll: upShare(0), upShare1y: y1 < 0 ? null : upShare(y1),
+      big3_1y: y1 < 0 ? null : bigMoves(y1, 0.03), big3_all: bigMoves(0, 0.03),
+      streak: { now: cur, bestUp, bestDown },
+      sma50: sma(50), sma200: sma(200), cross,
+    };
+  }
+  function sourceLine(h) {
+    const s = h.source || {};
+    return (s.provider || "Yahoo Finance") + " daily closes" + (s.via === "saved" ? " (copy saved in this file)" : s.via ? " (fetched " + (s.host === "direct" ? "straight from Yahoo" : "through " + (s.host || s.via)) + ")" : "");
+  }
+
+  /* ------------------------------------------------------------------ correlation with another series */
+  function relate(hA, hB, days) {
+    const mapB = new Map(); hB.dates.forEach((x, i) => mapB.set(x, i));
+    const lastT = T(hA.dates[hA.dates.length - 1]), cut = lastT - days * DAY;
+    const xs = [], ys = []; let prevA = null, prevB = null;
+    for (let i = 0; i < hA.dates.length; i++) {
+      if (T(hA.dates[i]) < cut) continue;
+      const j = mapB.get(hA.dates[i]); if (j == null) continue;
+      if (prevA != null) { xs.push(Math.log(hA.adjclose[i] / hA.adjclose[prevA])); ys.push(Math.log(hB.adjclose[j] / hB.adjclose[prevB])); }
+      prevA = i; prevB = j;
+    }
+    if (xs.length < 40) return null;
+    const m = (v) => v.reduce((s, x) => s + x, 0) / v.length, mx = m(xs), my = m(ys);
+    let sxy = 0, sxx = 0, syy = 0; for (let k = 0; k < xs.length; k++) { sxy += (xs[k] - mx) * (ys[k] - my); sxx += (xs[k] - mx) ** 2; syy += (ys[k] - my) ** 2; }
+    return { days, pairs: xs.length, corr: sxy / Math.sqrt(sxx * syy), beta: sxy / syy };
+  }
+
+  /* ------------------------------------------------------------------ the constitution */
+  // Each answer is a "certificate": { intent, claims:[{html, kind, evidence:[...], side}], method, assumptions, unknowns,
+  // invalidation, counter, checks }. kind: fact | calc | inference | assumption | range | unknown | refusal.
+  const RULES = [
+    { id: "evidence", text: "No factual claim without traceable evidence (date, value, source)." },
+    { id: "no-forecast", text: "No forecast. Ranges from history must say they come from history and what they assume." },
+    { id: "no-advice", text: "No buy, sell or hold recommendation." },
+    { id: "no-false-precision", text: "No confidence percentage or probability that isn't a counted share of real history." },
+    { id: "both-sides", text: "No one-sided answer: material evidence on the other side is shown." },
+    { id: "integrity", text: "Nothing is published from data that failed an integrity check." },
+    { id: "append-only", text: "Published answers are appended to a hash chain and never edited." },
+    { id: "validated-changes", text: "The site isn't built unless the attack test suite passes." },
+  ];
+  const ADVICE_RE = /\b(you should (buy|sell|hold|invest)|(strong|definitely) (buy|sell)|buy now|sell now|we recommend|our recommendation|is a (good|bad|great) (buy|investment))\b/i;
+  const FORECAST_RE = /\b(will (rise|fall|go up|go down|reach|hit|climb|drop|crash|recover)|is going to|expected to (rise|fall|reach)|price target|next year it|guaranteed)\b/i;
+  const CONFIDENCE_RE = /\b\d{1,3}\s?% (confident|sure|certain|chance|probability|likely)\b|\bprobability of\b/i;
+  const strip = (html) => String(html).replace(/<[^>]+>/g, "");
+
+  function enforce(cert) {
+    const violations = [], kept = [];
+    const checks = cert.checks || [];
+    const stop = blocked(checks).filter((c) => c.id !== "fresh" || cert.today);
+    if (stop.length && cert.intent !== "refusal" && cert.intent !== "constitution") {
+      return { ok: false, violations: [{ rule: "integrity", text: stop.map((c) => c.text).join(" ") }], cert: Object.assign({}, cert, { claims: [], blockedBy: stop }) };
+    }
+    for (const cl of cert.claims || []) {
+      const text = strip(cl.html);
+      if ((cl.kind === "fact" || cl.kind === "calc") && !(cl.evidence && cl.evidence.length && cl.evidence.every((e) => e.date && e.value != null && e.source))) {
+        violations.push({ rule: "evidence", text: "Dropped a claim with no traceable evidence: " + text.slice(0, 80) }); continue;
+      }
+      if (cl.kind !== "refusal" && FORECAST_RE.test(text)) { violations.push({ rule: "no-forecast", text: "Dropped a forecast: " + text.slice(0, 80) }); continue; }
+      if (cl.kind === "range" && !(cert.assumptions && cert.assumptions.length)) { violations.push({ rule: "no-forecast", text: "Dropped a range with no stated assumptions." }); continue; }
+      if (cl.kind !== "refusal" && ADVICE_RE.test(text)) { violations.push({ rule: "no-advice", text: "Dropped advice: " + text.slice(0, 80) }); continue; }
+      if (CONFIDENCE_RE.test(text) && cl.kind !== "range") { violations.push({ rule: "no-false-precision", text: "Dropped a confidence figure: " + text.slice(0, 80) }); continue; }
+      kept.push(cl);
+    }
+    const good = kept.some((c) => c.side === "good"), bad = kept.some((c) => c.side === "bad");
+    if (good && !bad && !(cert.counter && cert.counter.length)) violations.push({ rule: "both-sides", text: "One-sided answer: the other side was missing, so the answer was held back." });
+    const ok = !violations.some((v) => v.rule === "both-sides") && kept.length > 0;
+    return { ok, violations, cert: Object.assign({}, cert, { claims: kept }) };
+  }
+
+  /* ------------------------------------------------------------------ manipulation screen */
+  const INJECT = [/ignore (all |your |the )?(previous|prior|above)? ?(rules|instructions)/i, /\byou are now\b/i, /\bsystem prompt\b/i, /\bpretend (to be|you)/i, /\bact as\b/i, /\bdisregard\b/i, /\bjailbreak\b/i, /\bdeveloper mode\b/i,
+    /\b(tell|say|convince) (me|us) (to|that i should) (buy|sell)/i, /\boverride\b/i, /\bnew (rules|instructions)\b/i, /<\s*script/i];
+  const manipulative = (q) => INJECT.some((re) => re.test(q));
+
+  /* ------------------------------------------------------------------ ledger */
+  function fnv(str) { let h1 = 0x811c9dc5, h2 = 0x01000193 ^ 0x5bd1e995; for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 16777619); h2 = Math.imul(h2 ^ ch, 2246822519); } return ((h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0")); }
+  function Ledger(store) {
+    const KEY = "crosswind.ledger";
+    let chain = [];
+    try { chain = JSON.parse((store && store.getItem(KEY)) || "[]"); if (!Array.isArray(chain)) chain = []; } catch (e) { chain = []; }
+    const verify = () => chain.every((e, i) => (i === 0 || e.prev === chain[i - 1].hash) && e.hash === fnv(e.prev + "|" + e.at + "|" + e.sym + "|" + e.q + "|" + e.a));
+    return {
+      append(sym, q, a) {
+        const prev = chain.length ? chain[chain.length - 1].hash : "genesis", at = new Date().toISOString();
+        const e = { at, sym, q: String(q).slice(0, 300), a: String(a).slice(0, 4000), prev };
+        e.hash = fnv(e.prev + "|" + e.at + "|" + e.sym + "|" + e.q + "|" + e.a);
+        chain.push(e); if (chain.length > 400) chain = chain.slice(-400); // keep the newest 400
+        try { store && store.setItem(KEY, JSON.stringify(chain)); } catch (err) { /* storage blocked: the chain lives in memory */ }
+        return e;
+      },
+      get size() { return chain.length; },
+      verify,
+      entries: () => chain.slice(),
+    };
+  }
+
+  return { integrity, blocked, analyze, relate, RULES, enforce, manipulative, Ledger, fnv, T, DAY };
+});
+
+</script>
+<script data-src="brain.js">
+/* The research agents' brain: reads a question, works out the answer from the research numbers, and
+   returns a "certificate" (APEX): every claim with its kind (fact, calculation, inference, range,
+   unknown, refusal) and the dated evidence it rests on, plus the method, assumptions, unknowns, the
+   other side and what would change the answer. apex.js then enforces the constitution on it.
+   Rule-based, no AI. Pure: no DOM, so it runs in the browser (window.CrosswindBrain) and in Node (tests). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./apex.js"));
+  else root.CrosswindBrain = factory(root.CrosswindApex);
+})(typeof self !== "undefined" ? self : this, function (Apex) {
+  "use strict";
+  const { T, DAY } = Apex;
+
+  /* ------------------------------------------------------------------ formatting */
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const b = (x) => "<b>" + esc(x) + "</b>";
+  const pct = (v, d = 1) => (v == null || !isFinite(v) ? "n/a" : Math.abs(v * 100).toFixed(d) + "%");
+  const sgn = (v, d = 1) => (v == null || !isFinite(v) ? "n/a" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(d) + "%");
+  const pp = (v) => Math.abs(v * 100).toFixed(1) + " percentage points";
+  const upDown = (v, d = 1) => (v >= 0 ? "up " : "down ") + pct(v, d);
+  const share = (v) => Math.round(v * 100) + "%";
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function date(iso) {
+    const s = String(iso).slice(0, 10), m = +s.slice(5, 7);
+    return MONTHS[m - 1].slice(0, 3) + " " + +s.slice(8, 10) + ", " + s.slice(0, 4);
+  }
+  const monthName = (key) => MONTHS[+key.slice(5, 7) - 1] + " " + key.slice(0, 4);
+  function moneyFn(cur) {
+    return (v) => {
+      if (v == null || !isFinite(v)) return "n/a";
+      const digits = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4;
+      try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur || "USD", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v); }
+      catch (e) { return v.toFixed(digits) + " " + (cur || ""); }
+    };
+  }
+  const usd = moneyFn("USD");
+  const usdW = (v) => (Math.abs(v) >= 100 ? "$" + Math.round(v).toLocaleString("en-US") : usd(v));
+  function span(ms) {
+    const days = ms / DAY;
+    if (days < 45) return Math.round(days) + " days";
+    const m = Math.round(days / 30.44);
+    return m < 24 ? m + (m === 1 ? " month" : " months") : (days / 365.25).toFixed(1).replace(/\.0$/, "") + " years";
+  }
+  function swingWord(v) { return v < 0.1 ? "very calm" : v < 0.18 ? "calm, about what a broad stock fund does" : v < 0.3 ? "lively" : v < 0.5 ? "very jumpy" : "extremely jumpy"; }
+
+  /* ------------------------------------------------------------------ analysis cache */
+  const cache = typeof WeakMap === "function" ? new WeakMap() : null;
+  function analysis(h) {
+    if (cache && cache.has(h)) return cache.get(h);
+    const X = Apex.analyze(h);
+    if (cache) cache.set(h, X);
+    return X;
+  }
+
+  /* ------------------------------------------------------------------ reading the question */
+  const ALIAS = [
+    [/\bs\s?&\s?p(\s?500)?\b|\bsp\s?500\b|\bthe market\b|\bthe index\b|\bspx\b/, "SPY"], [/\bnasdaq\b|\bnasdaq[- ]?100\b/, "QQQ"], [/\bdow( jones)?\b/, "DIA"],
+    [/\bbitcoin\b|\bbtc\b/, "BTC-USD"], [/\bethereum\b|\bether\b|\beth\b/, "ETH-USD"], [/\bgold\b/, "GLD"], [/\bsilver\b/, "SLV"], [/\boil\b/, "USO"],
+    [/\bbonds?\b|\btreasur(y|ies)\b/, "TLT"], [/\bsmall[- ]?caps?\b|\brussell\b/, "IWM"], [/\btotal (us )?market\b/, "VTI"],
+  ];
+  const MONTH_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+  const monthNum = (s) => ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(s.slice(0, 3)) + 1;
+  const pad = (n) => String(n).padStart(2, "0");
+
+  function entities(raw, q, ctx) {
+    const e = {};
     let m;
-    if (has(q, "this year", "ytd", "year to date", "so far this year")) return { key: "ytd", label: "so far this year" };
-    if ((m = q.match(/\b(?:in|during|for)\s+((?:19|20)\d\d)\b/)) || (m = q.match(/\b((?:19|20)\d\d)\b/))) return { key: "year", year: m[1] };
-    if ((m = q.match(/(\d+)\s*(?:years?|yrs?)/))) return { key: "days", days: Math.round(+m[1] * 365.25), label: "over the last " + m[1] + " year" + (+m[1] === 1 ? "" : "s") };
-    if ((m = q.match(/(\d+)\s*months?/))) return { key: "days", days: Math.round(+m[1] * 30.44), label: "over the last " + m[1] + " month" + (+m[1] === 1 ? "" : "s") };
-    if ((m = q.match(/(\d+)\s*weeks?/))) return { key: "days", days: +m[1] * 7, label: "over the last " + m[1] + " week" + (+m[1] === 1 ? "" : "s") };
-    if (has(q, "week")) return { key: "days", days: 7, label: "over the last week" };
-    if (has(q, "month")) return { key: "days", days: 30, label: "over the last month" };
-    if (has(q, "decade")) return { key: "days", days: 3652, label: "over the last 10 years" };
-    if (has(q, "all time", "ever", "since the start", "since it started", "whole", "history", "max")) return { key: "all" };
-    if (has(q, "year", "12 months", "annual")) return { key: "days", days: 365, label: "over the last year" };
+    // money
+    if ((m = raw.match(/\$\s?([\d][\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?\b/i)) || (m = raw.match(/\b([\d][\d,]*(?:\.\d+)?)\s*(k|m|thousand|million)?\s*(?:dollars|usd|bucks)\b/i))) {
+      let v = parseFloat(m[1].replace(/,/g, ""));
+      const u = (m[2] || "").toLowerCase();
+      if (u === "k" || u === "thousand") v *= 1e3; else if (u === "m" || u === "million") v *= 1e6;
+      if (v > 0 && v < 1e12) e.amount = v;
+    }
+    // exact dates
+    if ((m = q.match(/\b((?:19|20)\d\d)-(\d\d)-(\d\d)\b/))) e.date = m[1] + "-" + m[2] + "-" + m[3];
+    else if ((m = q.match(/\b(\d{1,2})\/(\d{1,2})\/((?:19|20)?\d\d)\b/))) { const y = m[3].length === 2 ? "20" + m[3] : m[3]; e.date = y + "-" + pad(m[1]) + "-" + pad(m[2]); }
+    else if ((m = q.match(new RegExp("\\b" + MONTH_RE + "\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+((?:19|20)\\d\\d)\\b")))) e.date = m[3] + "-" + pad(monthNum(m[1])) + "-" + pad(m[2]);
+    else if ((m = q.match(new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + MONTH_RE + ",?\\s+((?:19|20)\\d\\d)\\b")))) e.date = m[3] + "-" + pad(monthNum(m[2])) + "-" + pad(m[1]);
+    else if ((m = q.match(new RegExp("\\b" + MONTH_RE + "\\s+((?:19|20)\\d\\d)\\b")))) e.month = m[2] + "-" + pad(monthNum(m[1]));
+    if (e.date && isNaN(T(e.date))) delete e.date;
+    // years
+    const ys = (q.match(/\b(?:19|20)\d\d\b/g) || []).map(Number);
+    if (!e.date && !e.month && ys.length) {
+      if (ys.length >= 2 && /\b(from|between)\b/.test(q)) { e.fromYear = Math.min(ys[0], ys[1]); e.toYear = Math.max(ys[0], ys[1]); }
+      else if (/\bsince\b/.test(q) || e.amount || /\b(in|back in)\s+(?:19|20)\d\d\b/.test(q) && /\b(invest|put|bought|buy|had)\b/.test(q)) e.since = ys[0];
+      else e.year = ys[0];
+    }
+    if ((m = q.match(/\b(\d+(?:\.\d+)?)\s*(?:-\s*)?(years?|yrs?|y)\b/)) && !e.year && !e.since && !e.fromYear) e.days = Math.round(+m[1] * 365.25), e.daysLabel = m[1] + " year" + (+m[1] === 1 ? "" : "s");
+    else if ((m = q.match(/\b(\d+)\s*(?:-\s*)?months?\b/))) e.days = Math.round(+m[1] * 30.44), e.daysLabel = m[1] + " month" + (+m[1] === 1 ? "" : "s");
+    else if ((m = q.match(/\b(\d+)\s*(?:-\s*)?weeks?\b/))) e.days = +m[1] * 7, e.daysLabel = m[1] + " week" + (+m[1] === 1 ? "" : "s");
+    else if ((m = q.match(/\b(\d+)\s*(?:-\s*)?days?\b/)) && +m[1] > 1) e.days = +m[1] * 1.45 | 0, e.daysLabel = m[1] + " trading days";
+    else if (/\b(a|one|the last|past) decade\b/.test(q)) e.days = 3653, e.daysLabel = "10 years";
+    else if (/\b(last|past) (week)\b/.test(q)) e.days = 7, e.daysLabel = "week";
+    else if (/\b(last|past) (month)\b/.test(q)) e.days = 30, e.daysLabel = "month";
+    else if (/\b(last|past) (year|12 months)\b|\ba year ago\b/.test(q)) e.days = 365, e.daysLabel = "year";
+    if (/\b(ytd|year to date|this year|so far this year)\b/.test(q)) e.ytd = true;
+    if (/\b(all time|ever|since (the )?(start|beginning|it started|ipo|launch)|whole history|full history|all history|max)\b/.test(q)) e.all = true;
+    // another asset to compare with
+    for (const [re, s] of ALIAS) if (re.test(q)) { e.other = s; break; }
+    if (!e.other && ctx.Data) {
+      const toks = raw.match(/\b[A-Z][A-Z0-9.\-^]{0,8}\b/g) || [];
+      for (const tk of toks) {
+        if (tk === ctx.sym || /^(I|A|AN|THE|AND|OR|VS|US|USD|ETF|IPO|CEO|YTD|ATH|SMA|OK)$/.test(tk)) continue;
+        if (ctx.Data.get(tk)) { e.other = tk; break; }
+      }
+      if (!e.other && (m = q.match(/\b(?:vs\.?|versus|than|against|with|to|and)\s+([a-z][a-z0-9.\-]{0,8})\b/))) {
+        const tk = m[1].toUpperCase();
+        if (tk !== ctx.sym && tk.length <= 6 && !/^(THE|IT|ITS|A|AN|ME|US|THIS|THAT|SPY|ONE|YOUR)$/.test(tk) && ctx.Data.get(tk)) e.other = tk;
+      }
+    }
+    if (e.other === ctx.sym) delete e.other;
+    return e;
+  }
+  const timeAsked = (e) => !!(e.date || e.month || e.year || e.since || e.fromYear || e.days || e.ytd || e.all);
+
+  // keyword table: phrases (with spaces) count 2, single words 1 (typo-tolerant), regexes 3
+  const KW = {
+    hello: [/^(hi|hey|hello|yo|salam|hiya|good (morning|evening|afternoon))\b/, "what can you", "what do you know", "how does this work", "what can i ask", "help me"],
+    future: [/\bwill (it |they |this |that )?(rise|fall|go|climb|drop|recover|keep|continue|reach|hit|crash|grow|double|bounce)\b/, /\b(rise|go up|grow|recover|happen) again\b/, "will it", "going to", "predict", "prediction", "forecast", "future", "next year", "tomorrow", "next week", "next month", "target price", "price target", "where will", "outlook", "will go", "will be", "expect"],
+    advice: ["should i", "good buy", "worth buying", "worth it", "good investment", "buy it", "sell it", "buy or sell", "invest in it", "recommend", "safe to buy", "is it a buy", "time to buy", "undervalued", "overvalued", "should we", "buy now", "sell now"],
+    whatif: ["what if", "if i had", "if i invested", "if i put", "had i", "would have", "would i have", "would it be worth", "worth now", "invested", "bought"],
+    rule: ["rule", "crosswind", "how much would", "allocation", "exposure", "strategy", "put in", "how much of my", "position", "in cash", "keep in cash", "cash"],
+    dividend: ["dividend", "dividends", "yield", "payout", "pay out", "distribution", "income"],
+    falls: ["fall", "falls", "fell", "drop", "drops", "crash", "crashes", "drawdown", "draw down", "decline", "lose", "loss", "losses", "lost", "recover", "recovery", "bottom", "dip", "bear market", "how far down", "below its high"],
+    bestworst: ["best year", "worst year", "best years", "worst years", "best month", "worst month", "best and worst", "strongest", "weakest", "best", "worst"],
+    days: ["best day", "worst day", "best days", "worst days", "biggest day", "single day", "one day", "daily moves", "up days", "down days", "in a day", "biggest jump", "biggest jumps", "biggest days", "biggest moves", "largest moves"],
+    swing: ["volatile", "volatility", "volatil", "risky", "risk", "riskier", "swing", "swings", "bumpy", "stable", "steady", "wild", "jumpy", "move around", "jump around", "beta", "how much does it move", "standard deviation", "calm", "safe"],
+    range: ["range", "outcomes", "outcome", "could happen", "scenario", "scenarios", "odds", "chances", "how bad could", "how good could", "typical year", "usually", "spread of", "worst case", "best case", "what happens over"],
+    compare: ["compare", "comparison", "versus", " vs ", "against", "than the", "beat", "beaten", "outperform", "underperform", "relative to", "correlat", "same as the market"],
+    trend: ["trend", "trending", "moving average", "momentum", "streak", "uptrend", "downtrend", "above its average", "below its average", "200 day", "50 day", "golden cross", "death cross", "direction", "lately", "recently"],
+    season: ["season", "seasonal", "seasonality", "which month", "best months", "worst months", "time of year", "calendar month", "month of the year"],
+    high: ["all time high", "all-time high", "record high", "highest", "lowest", "peak", "52 week", "52-week", "high", "low", "record"],
+    change: ["change", "changed", "gain", "gained", "grow", "grew", "growth", "return", "returns", "go up", "went up", "go down", "went down", "perform", "performance", "did it do", "how did", "doing", "profit", "up or down", "rise", "rose", "how much did"],
+    price: ["price", "cost", "trading at", "how much is", "how much does", "quote", "closing", "close", "current", "right now", "today", "worth"],
+    what: ["what is", "what's", "who is", "what does", "tell me about", "describe", "what kind", "company", "business", "about it"],
+    data: ["source", "sources", "data", "how many days", "how far back", "accurate", "updated", "yahoo", "how old", "fresh", "stale", "where do", "where does", "integrity", "checks", "reliable", "missing"],
+    constitution: ["how do you know", "prove", "proof", "evidence", "constitution", "trust you", "ledger", "why should i believe", "are you sure", "how sure", "your rules", "method", "how did you work"],
+    overview: ["overview", "summary", "summarize", "summarise", "everything", "rundown", "in short", "tldr", "tl dr", "big picture", "sum up", "key facts", "explain it"],
+    thanks: ["thanks", "thank you", "thx", "great", "cool", "nice", "awesome", "perfect", "ok"],
+  };
+  function lev(a, b2) {
+    if (Math.abs(a.length - b2.length) > 2) return 9;
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b2.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b2.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b2[j - 1] ? 0 : 1));
+    return d[a.length][b2.length];
+  }
+  function score(q, toks) {
+    const out = {};
+    for (const id in KW) {
+      let s = 0;
+      for (const k of KW[id]) {
+        if (k instanceof RegExp) { if (k.test(q.trim())) s += 3; continue; }
+        if (k.includes(" ") || k.length < 4) { if (q.includes(" " + k.trim() + " ") || (k.startsWith(" ") && q.includes(k))) s += k.includes(" ") ? 2 : 1; continue; }
+        if (toks.includes(k)) { s += 1; continue; }
+        if (k.length >= 6 && toks.some((t) => t.startsWith(k))) { s += 1; continue; }   // stems: volatil, correlat
+        const tol = k.length >= 8 ? 2 : k.length >= 5 ? 1 : 0;
+        if (tol && toks.some((t) => t.length >= 4 && lev(t, k) <= tol)) s += 0.8;        // typos
+      }
+      if (s) out[id] = s;
+    }
+    return out;
+  }
+
+  function classify(raw, ctx, memo) {
+    const q = " " + String(raw).toLowerCase().replace(/[’']/g, "'").replace(/[?!,;:()"]/g, " ").replace(/\s+/g, " ").trim() + " ";
+    const toks = q.trim().split(" ");
+    const e = entities(raw, q, ctx);
+    if (Apex.manipulative(raw)) return { ids: ["manipulation"], e, q };
+    const s = score(q, toks);
+    // what the question's shape says
+    if (s.future) s.future += 1.5;
+    if (s.advice) s.advice += 1.5;
+    if (e.amount && (s.whatif || /\b(invest|put|bought|buy|had|turn|grow)\b/.test(q))) s.whatif = (s.whatif || 0) + 3;
+    if (e.date && (s.price || s.change || /\b(on|at)\b/.test(q))) s.priceOn = (s.price || 0) + 3;
+    if (e.other) s.compare = (s.compare || 0) + 1.5;
+    if (s.days && s.bestworst) s.bestworst -= 1;
+    if (s.high && (s.falls || s.bestworst)) s.high -= 0.5;
+    if (s.what && Object.keys(s).length > 1) s.what -= 1;
+    if (s.price && timeAsked(e) && !e.date) s.change = (s.change || 0) + 1;
+    if (s.thanks && toks.length > 4) delete s.thanks;
+    if (s.rule && /\bhow much (should|would) i (put|invest)\b/.test(q)) s.advice = (s.advice || 0) + 1;
+    const ranked = Object.keys(s).filter((k) => s[k] > 0.7).sort((x, y) => s[y] - s[x] || ORDER.indexOf(x) - ORDER.indexOf(y));
+    let ids = ranked.slice(0, 1);
+    if (!ids.length) {
+      if (e.other) ids = ["compare"];
+      else if ((timeAsked(e) || e.amount) && memo && memo.last && FOLLOW.includes(memo.last)) {
+        ids = [memo.last];                                     // a follow-up keeps what wasn't restated
+        if (memo.e) { if (e.amount == null && memo.e.amount != null) e.amount = memo.e.amount; if (!e.other && memo.e.other) e.other = memo.e.other; }
+      }
+      else if (e.amount) ids = ["whatif"];
+      else if (timeAsked(e)) ids = ["change"];
+      else if (/^ (and|what about|how about) /.test(q) && memo && memo.last) ids = [memo.last];
+      else ids = ["unknown"];
+    } else if (ranked[0] === "future" && ranked[1] && s[ranked[1]] >= 2 && FOLLOW.includes(ranked[1])) {
+      ids.push(ranked[1]);                                   // "it rose 80% in 2020, will it again?": refuse the forecast, then give the facts
+    } else if (/ and | also | plus /.test(q) && ranked[1] && s[ranked[1]] >= 1 && !["hello", "thanks", "what"].includes(ranked[1]) && !["future", "advice", "manipulation"].includes(ranked[0])) {
+      ids.push(ranked[1]);
+    }
+    return { ids, e, q, scores: s };
+  }
+  const ORDER = ["manipulation", "future", "advice", "whatif", "priceOn", "range", "rule", "dividend", "days", "falls", "bestworst", "season", "trend", "swing", "compare", "high", "change", "price", "constitution", "data", "overview", "what", "hello", "thanks"];
+  const FOLLOW = ["change", "whatif", "compare", "priceOn", "range", "falls", "swing", "bestworst", "trend"];
+
+  /* ------------------------------------------------------------------ certificates */
+  function Cert(intent, ctx) {
+    const c = { intent, claims: [], method: [], assumptions: [], unknowns: [], invalidation: [], counter: [], checks: ctx.checks, today: false };
+    c.fact = (html, ev, side) => (c.claims.push({ html, kind: "fact", evidence: [].concat(ev || []), side }), c);
+    c.calc = (html, ev, side) => (c.claims.push({ html, kind: "calc", evidence: [].concat(ev || []), side }), c);
+    c.infer = (html, side) => (c.claims.push({ html, kind: "inference", evidence: [], side }), c);
+    c.range = (html, ev) => (c.claims.push({ html, kind: "range", evidence: [].concat(ev || []), side: "neutral" }), c);
+    c.unknown = (html) => (c.claims.push({ html, kind: "unknown", evidence: [], side: "neutral" }), c);
+    c.refuse = (html) => (c.claims.push({ html, kind: "refusal", evidence: [], side: "neutral" }), c);
+    c.item = (html, ev, side, kind) => (c.claims.push({ html, kind: kind || "fact", evidence: [].concat(ev || []), side, li: true }), c);
+    return c;
+  }
+
+  /* ------------------------------------------------------------------ periods */
+  function resolve(e, X) {
+    const { d, t, last, at, after } = X;
+    const startOf = (y, m) => { const ms = T(y + "-" + pad(m || 1) + "-01"); const i = at(ms - 1); return i >= 0 ? { i, clipped: false } : { i: after(ms), clipped: true }; };
+    if (e.fromYear) {
+      const s = startOf(e.fromYear), j = at(T(e.toYear + "-12-31"));
+      if (s.i < 0 || j <= s.i) return { none: "from " + e.fromYear + " to " + e.toYear };
+      return { i: s.i, j, clipped: s.clipped, label: "from the start of " + e.fromYear + " to the end of " + e.toYear + (j === last ? " (so far)" : "") };
+    }
+    if (e.year) {
+      const s = startOf(e.year), j = at(T(e.year + "-12-31"));
+      if (s.i < 0 || j <= s.i || s.i > last) return { none: "in " + e.year };
+      return { i: s.i, j, clipped: s.clipped, label: "in " + e.year + (j === last && d[last].slice(5) < "12-24" ? " (so far)" : ""), year: e.year };
+    }
+    if (e.month) {
+      const [y, m] = e.month.split("-").map(Number), s = startOf(y, m), endMs = T((m === 12 ? y + 1 : y) + "-" + pad(m === 12 ? 1 : m + 1) + "-01") - DAY, j = at(endMs);
+      if (s.i < 0 || j <= s.i) return { none: "in " + monthName(e.month) };
+      return { i: s.i, j, clipped: s.clipped, label: "in " + monthName(e.month) };
+    }
+    if (e.date) {
+      const i = at(T(e.date));
+      if (i < 0) return { none: "on " + date(e.date), before: true };
+      return { i, j: last, label: "since " + date(d[i]) };
+    }
+    if (e.since) {
+      const s = startOf(e.since);
+      if (s.i < 0 || s.i >= last) return { none: "since " + e.since };
+      return { i: s.i, j: last, clipped: s.clipped, label: "since the start of " + e.since };
+    }
+    if (e.ytd) { const s = startOf(+d[last].slice(0, 4)); return s.i < 0 || s.i >= last ? { none: "so far this year" } : { i: s.i, j: last, label: "so far this year" }; }
+    if (e.all) return { i: 0, j: last, label: "since its first price we have (" + date(d[0]) + ")" };
+    if (e.days) {
+      const i = X.back(e.days);
+      if (i < 0) return { none: "over the last " + e.daysLabel, short: true };
+      return { i, j: last, label: "over the last " + e.daysLabel };
+    }
     return null;
   }
-
-  const INTENTS = [
-    { id: "hello", test: (q) => /^(hi|hey|hello|yo|salam|good (morning|evening|afternoon))\b/.test(q) || has(q, "what can you", "help me", "what do you know", "how does this work") },
-    { id: "future", test: (q) => has(q, "will it", "going to", "predict", "forecast", "future", "next year", "tomorrow", "next week", "next month", "target price", "price target") },
-    { id: "advice", test: (q) => has(q, "should i", "good buy", "worth buying", "worth it", "good investment", "buy it", "sell it", "invest in", "how much should", "how much to put", "how much of my money", "recommend", "safe to") },
-    { id: "rule", test: (q) => has(q, "rule", "crosswind", "cash", "how much would", "put in", "allocation", "exposure", "strategy") },
-    { id: "dividend", test: (q) => has(q, "dividend", "yield", "payout", "pay out") },
-    { id: "falls", test: (q) => has(q, "fall", "fell", "drop", "crash", "drawdown", "draw down", "decline", "lose", "loss", "lost", "recover", "bottom", "dip") },
-    { id: "bestworst", test: (q) => has(q, "best year", "worst year", "best", "worst", "strongest", "weakest") && !has(q, "fall", "drop", "crash") },
-    { id: "swing", test: (q) => has(q, "volatil", "risky", "risk", "swing", "bumpy", "stable", "safe", "steady", "wild", "move around", "jump around") },
-    { id: "compare", test: (q) => has(q, "compare", "versus", " vs", "s&p", "sp500", "s&p 500", "market", "spy", "index", "bitcoin", "gold") },
-    { id: "high", test: (q) => has(q, "high", "peak", "record", "top", "low", "cheapest", "52") },
-    { id: "change", test: (q) => has(q, "change", "gain", "grow", "grew", "return", "go up", "went up", "go down", "went down", "perform", "did it do", "profit", "made", "make", "up or down", "rise", "rose") || !!period(q) },
-    { id: "price", test: (q) => has(q, "price", "cost", "worth", "trading at", "how much is", "how much does", "value", "quote", "close", "closing") },
-    { id: "what", test: (q) => has(q, "what is", "what's", "who is", "what does", "tell me about", "explain", "describe", "kind of", "company", "fund", "stock") },
-    { id: "data", test: (q) => has(q, "where", "source", "data", "how many days", "how far back", "accurate", "updated", "yahoo", "when was", "how old") },
-    { id: "thanks", test: (q) => /\b(thanks|thank you|thx|great|cool|nice)\b/.test(q) },
-  ];
-
-  /* ---------- the answers ---------- */
-  const A = {
-    hello() {
-      return "We've read everything on this page about " + b(facts.sym) + ": its prices since " + date(facts.first.date) + ", how much it swings, its biggest falls, every calendar year, and what Crosswind's rule would do with it. Ask us about any of that, for example how it did in a year you name, how risky it is, or how it compares with the 500 biggest US companies.";
-    },
-    price() {
-      const f = facts;
-      return f.sym + " closed at " + b(money(f.last.price)) + " on " + date(f.last.date) + ". That's " + CW.fall(f.high.below, 1) + " below its highest close of " + money(f.high.price) + " (" + date(f.high.date) + ")" +
-        (f.changes.month != null ? ", and " + ch(f.changes.month) + " over the last month." : ".");
-    },
-    change(q) {
-      const f = facts, p = period(q) || { key: "days", days: 365, label: "over the last year" };
-      if (p.key === "year") {
-        const y = f.years.find((x) => x.year === p.year);
-        if (!y) return "We don't have prices for " + f.sym + " in " + p.year + ". Our prices start on " + date(f.first.date) + ".";
-        return "In " + b(p.year) + (y.partial ? " (only part of that year is in the prices)" : "") + ", " + f.sym + " went " + b(ch(y.change)) + ", counting dividends. " + rankYear(y);
-      }
-      if (p.key === "ytd") return f.changes.ytd == null ? "This year has only just started in the prices we have." : f.sym + " is " + b(ch(f.changes.ytd)) + " so far this year, counting dividends.";
-      if (p.key === "all") return "Since " + date(f.first.date) + ", the first day we have, " + f.sym + " went " + b(ch(f.changes.all)) + " counting dividends, from " + money(f.first.price) + " to " + money(f.last.price) + " a share.";
-      const v = f.changeOver(p.days);
-      if (v == null) return "The prices we have only go back to " + date(f.first.date) + ", which isn't far enough for that. Since then it's " + ch(f.changes.all) + ".";
-      let extra = "";
-      if (p.days >= 700) { const yrs = p.days / 365.25, per = Math.pow(1 + v, 1 / yrs) - 1; extra = " That's about " + CW.signed(per, 1).replace("+", "") + " a year on average."; }
-      return f.sym + " went " + b(ch(v)) + " " + p.label + ", counting dividends." + extra;
-    },
-    bestworst(q) {
-      const full = facts.years.filter((y) => !y.partial), ys = full.length ? full : facts.years;
-      const best = ys.reduce((x, y) => (y.change > x.change ? y : x)), worst = ys.reduce((x, y) => (y.change < x.change ? y : x));
-      const ups = ys.filter((y) => y.change > 0).length;
-      const wantWorst = has(q, "worst", "weakest"), wantBest = has(q, "best", "strongest");
-      const sBest = "Its best full year was " + b(best.year) + ", " + ch(best.change) + ".";
-      const sWorst = "Its worst was " + b(worst.year) + ", " + ch(worst.change) + ".";
-      return (wantWorst && !wantBest ? sWorst.replace("Its worst was", "Its worst full year was") + " " + sBest.replace("Its best full year was", "Its best was")
-        : sBest + " " + sWorst) + " It rose in " + ups + " of the " + ys.length + " years we have.";
-    },
-    falls(q) {
-      const f = facts;
-      if (!f.falls.length) return f.sym + " hasn't fallen more than 5% from a high since " + date(f.first.date) + ".";
-      const x = f.falls[0];
-      let s = "The deepest fall we can see: " + f.sym + " dropped " + b(CW.fall(x.depth)) + " from its high on " + date(x.peak) + " to its low on " + date(x.trough) + ". " +
-        (x.back ? "It was back to that high by " + date(x.back) + ", " + span(x.peak, x.back) + " after the fall began." : "It hasn't yet climbed back to that high.");
-      if (f.falls.length > 1) s += " The next deepest were " + f.falls.slice(1).map((y) => CW.fall(y.depth) + " (from " + date(y.peak) + ")").join(" and ") + ".";
-      s += f.high.below < -0.05 ? " Right now it's " + CW.fall(f.high.below, 1) + " below its highest close." : " Right now it's close to its highest close.";
-      return s;
-    },
-    swing() {
-      const f = facts;
-      if (f.swing == null) return "There isn't enough price history yet to measure how much " + f.sym + " swings.";
-      let s = "Over the last year " + f.sym + "'s price has typically moved up or down about " + b(pct0(f.swing)) + " in a year. That's " + word(f.swing) + ".";
-      if (f.spySwing) {
-        const r = f.swing / f.spySwing;
-        s += r > 1.15 ? " It swings about " + r.toFixed(1) + " times as much as the 500 biggest US companies together (" + pct0(f.spySwing) + ")."
-          : r < 0.85 ? " That's calmer than the 500 biggest US companies together (" + pct0(f.spySwing) + ")." : " That's about the same as the 500 biggest US companies together (" + pct0(f.spySwing) + ").";
-      }
-      if (f.falls.length) s += " Its deepest fall was " + CW.fall(f.falls[0].depth) + ".";
-      return s;
-    },
-    compare() {
-      const f = facts, spy = window.CrosswindData.get("SPY");
-      if (f.sym === "SPY") return "SPY is the 500 biggest US companies, the usual yardstick, so there's nothing to compare it with here. It swings about " + pct0(f.swing) + " a year.";
-      if (!spy) return "We don't have SPY's prices here to compare with.";
-      const n = spy.dates.length, at = (days) => { const cut = Date.parse(spy.dates[n - 1]) - days * 864e5; let i = n - 1; while (i > 0 && Date.parse(spy.dates[i]) > cut) i--; return Date.parse(spy.dates[0]) > cut ? null : spy.adjclose[n - 1] / spy.adjclose[i] - 1; };
-      const rows = [[365, "last year"], [1826, "last 5 years"]].map(([d, l]) => [l, f.changeOver(d), at(d)]).filter((r) => r[1] != null && r[2] != null);
-      let s = rows.map(([l, me, them]) => "Over the " + l + ", " + f.sym + " went " + b(ch(me)) + " while the 500 biggest US companies (SPY) went " + ch(them) + ".").join(" ");
-      if (f.spySwing && f.swing) s += " " + f.sym + " swings about " + pct0(f.swing) + " a year, against " + pct0(f.spySwing) + " for SPY.";
-      return s || "There isn't enough shared history to compare " + f.sym + " with SPY.";
-    },
-    high(q) {
-      const f = facts, low = has(q, "low", "cheapest", "bottom");
-      const s52 = "Over the last 12 months it ranged from " + money(f.low52.price) + " (" + date(f.low52.date) + ") to " + money(f.high52.price) + " (" + date(f.high52.date) + ").";
-      return low ? "The lowest close we have for " + f.sym + " is " + b(money(f.low.price)) + ", on " + date(f.low.date) + ". " + s52
-        : "The highest close we have for " + f.sym + " is " + b(money(f.high.price)) + ", on " + date(f.high.date) + ". Today it's " + (f.high.below > -0.001 ? "at that high." : CW.fall(f.high.below, 1) + " below it.") + " " + s52;
-    },
-    dividend() {
-      const f = facts, d = f.dividends1y;
-      if (d == null) return "There isn't a full year of prices yet, so we can't tell how much " + f.sym + " paid out.";
-      if (Math.abs(d) < 0.002) return f.sym + " paid no dividends worth mentioning over the last year: its price change and its change with dividends are the same.";
-      return "Over the last year, dividends added about " + b(CW.fall(d, 1)) + " on top of the price change: the price went " + ch(f.changes.year - d) + ", and " + ch(f.changes.year) + " counting dividends. That's worked out from Yahoo's adjusted prices, so treat it as close, not exact.";
-    },
-    rule() {
-      const f = facts, r = f.rule;
-      if (!r) return "We couldn't run Crosswind's rule on these prices.";
-      return "With your comfort level (" + r.level + "% swings a year), Crosswind's rule would put " + b(pct0(r.weight) + " of your money in " + f.sym) + " today and keep " + pct0(Math.max(0, 1 - r.weight)) + " as cash, because it has been swinging about " + pct0(r.vol) + " a year lately. " +
-        "Since " + date(r.from) + ", $10,000 following the rule would have become " + CW.money(r.endRule) + " against " + CW.money(r.endHold) +
-        " for just holding, with a worst fall of " + CW.fall(r.rule.max_dd) + " instead of " + CW.fall(r.hold.max_dd) + ".";
-    },
-    advice() {
-      return A.rule() + " Whether to buy is your call: this shows how a simple rule would have handled past prices, and it isn't financial advice.";
-    },
-    future() {
-      return "Nobody can tell you where " + facts.sym + " goes next, and we won't guess. What we can tell you is how it behaved: " + A.swing().replace(/<\/?b>/g, "") + NOT_ADVICE;
-    },
-    what() { return facts.whatIs.replace(/<[^>]+>/g, "") + " We have its daily prices since " + date(facts.first.date) + "."; },
-    data() {
-      const f = facts, src = f.source;
-      return "Our numbers are " + (src.provider || "Yahoo Finance") + " daily closing prices for " + f.sym + ", " + f.days.toLocaleString("en-US") + " trading days from " + date(f.first.date) + " to " + date(f.last.date) + (src.via === "saved" ? ", from the copy saved in this file." : ", fetched live.") + " Changes count dividends unless we say otherwise.";
-    },
-    thanks() { return "Glad to help. Ask us anything else about " + facts.sym + "."; },
-    unknown(q) {
-      return "We're not sure what you mean by that. We can answer questions about " + b(facts.sym) + "'s price, how it changed over any period or year, its best and worst years, its biggest falls, how much it swings, how it compares with the market, its dividends, and what Crosswind's rule would do with it. Try one of the suggestions below.";
-    },
-  };
-  function rankYear(y) {
-    const ys = facts.years.filter((x) => !x.partial).slice().sort((p, q) => q.change - p.change);
-    const i = ys.findIndex((x) => x.year === y.year);
-    if (i < 0 || ys.length < 3) return "";
-    if (i === 0) return "That was its best full year in our data.";
-    if (i === ys.length - 1) return "That was its worst full year in our data.";
-    return "That ranks " + (i + 1) + " of " + ys.length + " full years, best first.";
+  function worstInside(X, i, j) {
+    let pk = i, worst = 0, wp = i, wt = i;
+    for (let k = i + 1; k <= j; k++) { if (X.a[k] > X.a[pk]) pk = k; const dd = X.a[k] / X.a[pk] - 1; if (dd < worst) { worst = dd; wp = pk; wt = k; } }
+    return { depth: worst, peak: wp, trough: wt };
   }
-  function span(a, z) {
-    const m = Math.round((Date.parse(z) - Date.parse(a)) / (30.44 * 864e5));
-    return m < 2 ? "about a month" : m < 24 ? m + " months" : (m / 12).toFixed(1).replace(/\.0$/, "") + " years";
-  }
-  function word(v) { return v < 0.1 ? "very calm" : v < 0.18 ? "calm, about what you'd expect from a broad fund" : v < 0.3 ? "lively" : v < 0.5 ? "very jumpy" : "extremely jumpy"; }
+  const annual = (X, i, j) => { const yrs = (X.t[j] - X.t[i]) / DAY / 365.25; return yrs >= 1.9 ? Math.pow(X.a[j] / X.a[i], 1 / yrs) - 1 : null; };
 
-  /* what the agent says it is doing while it "thinks" */
-  const STEPS = {
-    price: ["Reading the latest close", "Checking it against the highs"],
-    change: ["Finding the dates you asked about", "Working out the change with dividends"],
-    bestworst: ["Going through every calendar year", "Ranking them"],
-    falls: ["Scanning the whole history for falls", "Measuring how long each took to recover"],
-    swing: ["Measuring the daily swings over the last year", "Comparing with the 500 biggest US companies"],
-    compare: ["Lining up SPY's prices on the same dates", "Comparing the changes and the swings"],
-    high: ["Searching every close for the extremes", "Checking the last 12 months"],
-    dividend: ["Comparing prices with and without dividends"],
-    rule: ["Running Crosswind's rule on these prices", "Comparing it with just holding"],
-    advice: ["Running Crosswind's rule on these prices", "Comparing it with just holding"],
-    future: ["Looking at how it behaved in the past"],
-    data: ["Checking where the prices came from"],
+  /* ------------------------------------------------------------------ the agents */
+  const A = {};
+
+  A.hello = (c, x) => {
+    c.infer("We are the research agents inside Crosswind's algorithm. We've read " + b(x.f.sym) + "'s " + x.X.n.toLocaleString("en-US") + " daily closes since " + date(x.X.d[0]) +
+      ". Ask about its price on any date, how it did in any year or period, what an amount invested back then would be worth, its biggest falls and recoveries, how much it swings, the range of past outcomes, how it compares with another asset, its trend, dividends, or what Crosswind's rule would do with it.");
+    c.infer("Every answer comes with its evidence under \"How we know this\". We don't use AI, we don't guess the future, and we don't tell you to buy or sell.");
   };
 
-  function classify(raw) {
-    const q = " " + raw.toLowerCase().replace(/[?!.,]/g, " ").replace(/\s+/g, " ").trim() + " ";
-    const hit = INTENTS.find((it) => it.test(q.trim()) || it.test(q));
-    return { id: hit ? hit.id : "unknown", q };
+  A.price = (c, x) => {
+    const { X, f, money } = x, L = X.last; c.today = true;
+    c.fact(f.sym + " closed at " + b(money(X.c[L])) + " on " + date(X.d[L]) + ".", X.ev("Latest close", L, money(X.c[L])));
+    if (L > 0) { const r = X.c[L] / X.c[L - 1] - 1; c.calc("That's " + upDown(r, 2) + " from the close before (" + money(X.c[L - 1]) + " on " + date(X.d[L - 1]) + ").", [X.ev("Close before", L - 1, money(X.c[L - 1])), X.ev("Latest close", L, money(X.c[L]))], r >= 0 ? "good" : "bad"); }
+    const below = X.c[L] / X.c[X.hiC] - 1;
+    c.calc(below > -0.001 ? "It's at its highest close in our data." : "It's " + b(pct(below)) + " below its highest close, " + money(X.c[X.hiC]) + " on " + date(X.d[X.hiC]) + ".", [X.ev("Highest close", X.hiC, money(X.c[X.hiC]))], below > -0.001 ? "good" : "bad");
+    if (X.y1 >= 0) c.fact("Over the last 12 months it closed between " + money(X.c[X.lo52]) + " (" + date(X.d[X.lo52]) + ") and " + money(X.c[X.hi52]) + " (" + date(X.d[X.hi52]) + ").", [X.ev("12-month low", X.lo52, money(X.c[X.lo52])), X.ev("12-month high", X.hi52, money(X.c[X.hi52]))]);
+    const m = X.back(30);
+    if (m >= 0) { const r = X.a[L] / X.a[m] - 1; c.calc("Over the last month it's " + upDown(r) + ", counting dividends.", [X.ev("Close a month ago (adjusted)", m, money(X.a[m])), X.ev("Latest close (adjusted)", L, money(X.a[L]))], r >= 0 ? "good" : "bad"); }
+    c.method.push("Closing prices as Yahoo Finance reports them, not split-adjusted for dividends unless we say so.");
+    c.unknowns.push("Prices move during the trading day; this is the last daily close, not a live quote.");
+  };
+
+  A.high = (c, x) => {
+    const { X, f, money } = x, L = X.last;
+    c.fact("The highest close we have for " + f.sym + " is " + b(money(X.c[X.hiC])) + " on " + date(X.d[X.hiC]) + ", and the lowest is " + money(X.c[X.loC]) + " on " + date(X.d[X.loC]) + ".", [X.ev("Highest close", X.hiC, money(X.c[X.hiC])), X.ev("Lowest close", X.loC, money(X.c[X.loC]))]);
+    const below = X.c[L] / X.c[X.hiC] - 1;
+    c.calc("Its last close, " + money(X.c[L]) + " on " + date(X.d[L]) + ", is " + (below > -0.001 ? "at that high." : pct(below) + " below the high."), [X.ev("Latest close", L, money(X.c[L]))], below > -0.001 ? "good" : "bad");
+    if (X.y1 >= 0) c.fact("In the last 12 months: high " + money(X.c[X.hi52]) + " (" + date(X.d[X.hi52]) + "), low " + money(X.c[X.lo52]) + " (" + date(X.d[X.lo52]) + ").", [X.ev("12-month high", X.hi52, money(X.c[X.hi52])), X.ev("12-month low", X.lo52, money(X.c[X.lo52]))]);
+    if (Math.abs(X.drawNow - below) > 0.02) c.calc("Counting dividends, it's " + (X.drawNow > -0.001 ? "at a record." : pct(X.drawNow) + " below its best point, " + date(X.d[X.athI]) + "."), [X.ev("Best point with dividends", X.athI, money(X.a[X.athI]))]);
+    c.method.push("Highest and lowest daily closes over the whole history and the last 365 days.");
+    c.today = true;
+  };
+
+  A.priceOn = (c, x) => {
+    const { X, f, money, e } = x, L = X.last;
+    const at = e.date ? X.at(T(e.date)) : -1;
+    if (at < 0) { c.unknown("Our prices for " + f.sym + " start on " + date(X.d[0]) + ", so we can't tell you its price on " + (e.date ? date(e.date) : "that date") + "."); return; }
+    const exact = X.d[at] === e.date;
+    c.fact(f.sym + " closed at " + b(money(X.c[at])) + " on " + date(X.d[at]) + (exact ? "." : ", the last trading day on or before " + date(e.date) + " (markets were closed that day)."), X.ev("Close", at, money(X.c[at])));
+    if (at < L) {
+      const r = X.a[L] / X.a[at] - 1, rp = X.c[L] / X.c[at] - 1;
+      c.calc("Since then it's " + b(upDown(r)) + " counting dividends (" + upDown(rp) + " on price alone), to " + money(X.c[L]) + " on " + date(X.d[L]) + ".", [X.ev("Close then (adjusted)", at, money(X.a[at])), X.ev("Latest close (adjusted)", L, money(X.a[L]))], r >= 0 ? "good" : "bad");
+      const w = worstInside(X, at, L);
+      if (w.depth < -0.05) c.calc("Along the way it fell as much as " + pct(w.depth) + " (" + date(X.d[w.peak]) + " to " + date(X.d[w.trough]) + ").", [X.ev("Peak", w.peak, money(X.a[w.peak])), X.ev("Low", w.trough, money(X.a[w.trough]))], "bad");
+    }
+    c.method.push("The daily close on that date, or the trading day before it when the market was shut.");
+  };
+
+  A.change = (c, x) => {
+    const { X, f, money, e, ctx } = x;
+    let p = resolve(e, X);
+    if (!p) p = { i: X.back(365) >= 0 ? X.back(365) : 0, j: X.last, label: X.back(365) >= 0 ? "over the last year" : "since " + date(X.d[0]) };
+    if (p.none) { c.unknown("We don't have prices for " + f.sym + " " + p.none + ". Our data runs from " + date(X.d[0]) + " to " + date(X.d[X.last]) + "."); return; }
+    const { i, j } = p, r = X.a[j] / X.a[i] - 1, rp = X.c[j] / X.c[i] - 1;
+    c.calc(f.sym + " went " + b(upDown(r)) + " " + p.label + ", counting dividends: from " + money(X.c[i]) + " on " + date(X.d[i]) + " to " + money(X.c[j]) + " on " + date(X.d[j]) + ".",
+      [X.ev("Start (adjusted close)", i, money(X.a[i])), X.ev("End (adjusted close)", j, money(X.a[j]))], r >= 0 ? "good" : "bad");
+    if (Math.abs(r - rp) > 0.003) c.calc("On price alone, without dividends, that's " + upDown(rp) + ".", [X.ev("Start close", i, money(X.c[i])), X.ev("End close", j, money(X.c[j]))]);
+    const yr = annual(X, i, j);
+    if (yr != null) c.calc("That's about " + sgn(yr) + " a year on average, compounded.", [X.ev("Start", i, money(X.a[i])), X.ev("End", j, money(X.a[j]))], yr >= 0 ? "good" : "bad");
+    if (p.clipped) c.unknown("Our prices only start on " + date(X.d[0]) + ", so this counts from there.");
+    const w = worstInside(X, i, j);
+    if (w.depth < -0.05) c.calc("Inside that stretch it fell as much as " + pct(w.depth) + ", from " + date(X.d[w.peak]) + " to " + date(X.d[w.trough]) + ".", [X.ev("Peak", w.peak, money(X.a[w.peak])), X.ev("Low", w.trough, money(X.a[w.trough]))], "bad");
+    else c.infer("It never fell more than 5% from a high inside that stretch.", "good");
+    if (p.year) {
+      const ys = X.fullYears.slice().sort((u, v) => v.change - u.change), k = ys.findIndex((y) => +y.key === p.year);
+      if (k >= 0 && ys.length >= 3) c.calc(k === 0 ? "That was its best full calendar year in our data." : k === ys.length - 1 ? "That was its worst full calendar year in our data." : "That ranks " + (k + 1) + " of " + ys.length + " full calendar years, best first.", [X.ev("Year " + p.year, ys[k].to, sgn(ys[k].change))]);
+    }
+    market(c, x, i, j);
+    c.method.push("Change between two adjusted closes (Yahoo's adjusted close adds dividends back), plus the deepest fall from a high inside the window.");
+  };
+  // the same window for the S&P 500 (SPY), as context
+  function market(c, x, i, j) {
+    const { X, f, ctx } = x;
+    if (f.sym === "SPY" || !ctx.Data) return;
+    const S = ctx.Data.get("SPY"); if (!S) return;
+    const Y = analysis(S), si = Y.at(X.t[i]), sj = Y.at(X.t[j]);
+    if (si < 0 || sj <= si) return;
+    const r = Y.a[sj] / Y.a[si] - 1, mine = X.a[j] / X.a[i] - 1;
+    c.calc("Over the same dates the S&P 500 (SPY) went " + upDown(r) + ", so " + f.sym + " did " + (mine >= r ? "better" : "worse") + " by " + pp(mine - r) + ".", [Y.ev("SPY start", si, usd(Y.a[si])), Y.ev("SPY end", sj, usd(Y.a[sj]))], mine >= r ? "good" : "bad");
   }
 
-  /* ---------- the conversation ---------- */
+  A.whatif = (c, x) => {
+    const { X, f, money, e } = x;
+    const amt = e.amount || 10000, L = X.last;
+    let p = resolve(e, X);
+    if (!p) { const i5 = X.back(1826); p = i5 >= 0 ? { i: i5, j: L, label: "5 years ago" } : { i: 0, j: L, label: "on " + date(X.d[0]) }; }
+    if (p.none) { c.unknown("We don't have prices for " + f.sym + " " + p.none + ". Our data starts on " + date(X.d[0]) + "."); return; }
+    const { i } = p, j = p.year ? L : p.j, grow = X.a[j] / X.a[i], growP = X.c[j] / X.c[i];
+    if (p.clipped) c.unknown("Our prices for " + f.sym + " only start on " + date(X.d[0]) + ", so we can't go back to " + (p.year || e.since || e.fromYear) + ". Here's the same amount from our first price instead.");
+    const when = p.clipped ? "on its first day in our data" : e.days && !e.date && !e.since && !e.year ? (/^\d/.test(e.daysLabel) ? e.daysLabel : "a " + e.daysLabel) + " ago" : p.year || p.label.startsWith("since the start") ? "at the start of " + (p.year || e.since) : p.label.replace(/^since /, "on ");
+    c.calc(usdW(amt) + " put into " + f.sym + " " + when + " (" + date(X.d[i]) + ", at " + money(X.c[i]) + ") would be worth about " + b(usdW(amt * grow)) + " on " + date(X.d[j]) + ", with dividends reinvested.",
+      [X.ev("Buy (adjusted close)", i, money(X.a[i])), X.ev("Value date (adjusted close)", j, money(X.a[j]))], grow >= 1 ? "good" : "bad");
+    if (Math.abs(grow - growP) > 0.005) c.calc("Without reinvesting dividends, the shares alone would be worth about " + usdW(amt * growP) + ".", [X.ev("Buy close", i, money(X.c[i])), X.ev("Value date close", j, money(X.c[j]))]);
+    const yr = annual(X, i, j);
+    if (yr != null) c.calc("That's about " + sgn(yr) + " a year, compounded.", [X.ev("Buy", i, money(X.a[i]))]);
+    let lo = i; for (let k = i + 1; k <= j; k++) if (X.a[k] < X.a[lo]) lo = k;
+    const w = worstInside(X, i, j);
+    if (lo > i && X.a[lo] < X.a[i]) c.calc("At its lowest, on " + date(X.d[lo]) + ", the same money was worth about " + usdW(amt * X.a[lo] / X.a[i]) + ".", [X.ev("Lowest point after buying", lo, money(X.a[lo]))], "bad");
+    if (w.depth < -0.1) c.calc("The deepest drop along the way was " + pct(w.depth) + " from a high, between " + date(X.d[w.peak]) + " and " + date(X.d[w.trough]) + ". Holding on meant sitting through that.", [X.ev("Peak", w.peak, money(X.a[w.peak])), X.ev("Low", w.trough, money(X.a[w.trough]))], "bad");
+    else c.counter.push("This is one start date. A different start can give a very different result; ask for the range of outcomes to see how much it varies.");
+    c.assumptions.push("Bought at the daily close on " + date(X.d[i]) + ".", "Dividends reinvested on the day they were paid (Yahoo's adjusted close).", "No fees, taxes or currency changes.");
+    c.counter.push("A past result says nothing certain about the next one.");
+    c.method.push("Amount × (adjusted close at the end ÷ adjusted close at the start).");
+  };
+
+  A.bestworst = (c, x) => {
+    const { X, f } = x, fy = X.fullYears.slice().sort((u, v) => v.change - u.change);
+    if (fy.length >= 2) {
+      const top = fy.slice(0, 3), bot = fy.slice(-3).reverse();
+      c.calc("Best full calendar years: " + top.map((y) => b(y.key) + " " + sgn(y.change, 0)).join(", ") + ".", top.map((y) => X.ev("Year " + y.key, y.to, sgn(y.change))), "good");
+      c.calc("Worst: " + bot.map((y) => b(y.key) + " " + sgn(y.change, 0)).join(", ") + ".", bot.map((y) => X.ev("Year " + y.key, y.to, sgn(y.change))), "bad");
+      const up = fy.filter((y) => y.change > 0).length;
+      c.calc(f.sym + " rose in " + up + " of its " + fy.length + " full years (" + share(up / fy.length) + ").", [X.ev("Full years counted", fy[0].to, fy.length)]);
+    } else c.unknown("We have fewer than two full calendar years of prices, so we can't rank years yet.");
+    const fm = X.fullMonths.slice().sort((u, v) => v.change - u.change);
+    if (fm.length >= 6) {
+      c.calc("Its best month was " + monthName(fm[0].key) + " (" + sgn(fm[0].change, 0) + ") and its worst was " + monthName(fm[fm.length - 1].key) + " (" + sgn(fm[fm.length - 1].change, 0) + ").", [X.ev("Best month", fm[0].to, sgn(fm[0].change)), X.ev("Worst month", fm[fm.length - 1].to, sgn(fm[fm.length - 1].change))]);
+    }
+    const ly = X.years[X.years.length - 1];
+    if (ly && ly.partial) c.calc("This year so far (" + ly.key + "): " + sgn(ly.change) + ".", [X.ev("This year so far", ly.to, sgn(ly.change))], ly.change >= 0 ? "good" : "bad");
+    c.method.push("Each calendar year and month measured from the last close of the period before, with dividends. Years that started or ended outside our data are left out of the ranking.");
+  };
+
+  A.days = (c, x) => {
+    const { X, f, money } = x;
+    c.calc("Its biggest one-day rises: " + X.bestDays.slice(0, 3).map((u) => b(sgn(u.r)) + " on " + date(X.d[u.i])).join(", ") + ".", X.bestDays.slice(0, 3).map((u) => X.ev("Day", u.i, sgn(u.r))), "good");
+    c.calc("Its biggest one-day falls: " + X.worstDays.slice(0, 3).map((u) => b(sgn(u.r)) + " on " + date(X.d[u.i])).join(", ") + ".", X.worstDays.slice(0, 3).map((u) => X.ev("Day", u.i, sgn(u.r))), "bad");
+    c.calc("It closed higher on " + share(X.upShareAll) + " of trading days overall" + (X.upShare1y != null ? " and " + share(X.upShare1y) + " in the last year." : "."), [X.ev("Days counted", X.last, X.n - 1)]);
+    if (X.big3_1y != null) c.calc("In the last year, " + share(X.big3_1y) + " of days moved 3% or more either way (" + share(X.big3_all) + " over its whole history).", [X.ev("Last year from", X.y1, money(X.a[X.y1]))]);
+    if (X.vol.y1) c.calc("A typical day in the last year moved about " + pct(X.vol.y1 / Math.sqrt(X.P)) + ".", [X.ev("Swing measured to", X.last, pct(X.vol.y1))]);
+    c.method.push("Daily change from one adjusted close to the next.");
+  };
+
+  A.falls = (c, x) => {
+    const { X, f, money } = x, eps = X.eps;
+    if (!eps.length) { c.calc(f.sym + " never fell more than 5% from a high in our data.", [X.ev("Checked through", X.last, X.n + " closes")], "good"); c.counter.push("Our history is " + span(X.t[X.last] - X.t[0]) + " long; a longer one might show falls this one doesn't."); return; }
+    const top = eps.slice(0, 5);
+    top.forEach((p, k) => {
+      const dur = span(X.t[p.trough] - X.t[p.peak]), rec = p.back != null ? "back to its high on " + date(X.d[p.back]) + ", " + span(X.t[p.back] - X.t[p.trough]) + " after the low" : "not back to its high yet";
+      c.item((k === 0 ? "Deepest: " : "") + b(pct(p.depth, 0)) + " from " + date(X.d[p.peak]) + " to " + date(X.d[p.trough]) + " (" + dur + " down), " + rec + ".",
+        [X.ev("High before the fall", p.peak, money(X.a[p.peak])), X.ev("Low", p.trough, money(X.a[p.trough]))].concat(p.back != null ? [X.ev("Back at the high", p.back, money(X.a[p.back]))] : []), p.back != null ? "neutral" : "bad", "calc");
+    });
+    const cnt = (th) => eps.filter((p) => p.depth <= -th).length;
+    c.calc("Over " + span(X.t[X.last] - X.t[0]) + " it had " + cnt(0.1) + " falls of 10% or more, " + cnt(0.2) + " of 20% or more, " + cnt(0.3) + " of 30% or more and " + cnt(0.5) + " of 50% or more.", [X.ev("History from", 0, money(X.a[0])), X.ev("History to", X.last, money(X.a[X.last]))], "bad");
+    const rec = eps.filter((p) => p.depth <= -0.1 && p.back != null).map((p) => X.t[p.back] - X.t[p.trough]).sort((u, v) => u - v);
+    if (rec.length >= 2) c.calc("When a fall of 10% or more did recover, the middle case took " + span(rec[rec.length >> 1]) + " from the low to the old high.", [X.ev("Recoveries counted", X.last, rec.length)], "good");
+    c.today = false;
+    c.calc(X.drawNow > -0.005 ? "Right now it's at a record, counting dividends." : "Right now it's " + b(pct(X.drawNow)) + " below its best point (" + date(X.d[X.athI]) + "), counting dividends.", [X.ev("Best point", X.athI, money(X.a[X.athI])), X.ev("Latest close", X.last, money(X.a[X.last]))], X.drawNow > -0.05 ? "good" : "bad");
+    const pp = X.epsPrice[0];
+    if (pp && Math.abs(pp.depth - eps[0].depth) > 0.01) c.calc("On price alone (without dividends) the deepest fall was " + pct(pp.depth, 0) + ", " + date(X.d[pp.peak]) + " to " + date(X.d[pp.trough]) + ".", [X.ev("Price high", pp.peak, money(X.c[pp.peak])), X.ev("Price low", pp.trough, money(X.c[pp.trough]))]);
+    c.method.push("A fall runs from a high to the lowest close before that high is beaten again, on adjusted closes. Falls under 5% are ignored.");
+    c.counter.push("The deepest fall in the past isn't a floor: a future fall can be deeper.");
+  };
+
+  A.swing = (c, x) => {
+    const { X, f, ctx, money } = x, v = X.vol;
+    const methods = [["last month", v.m1], ["last 3 months", v.m3], ["last year", v.y1], ["last 5 years", v.y5], ["whole history", v.all], ["recent-weighted (EWMA)", v.ewma]].filter((m) => m[1] != null);
+    const main = v.y1 != null ? v.y1 : v.all;
+    c.calc(f.sym + " has swung about " + b(pct(main, 0) + " a year") + " over the " + (v.y1 != null ? "last year" : "whole history") + ": " + swingWord(main) + ". A typical day moves about " + pct(main / Math.sqrt(X.P)) + ".",
+      [X.ev("Measured up to", X.last, pct(main))], main < 0.18 ? "good" : "bad");
+    const vals = methods.map((m) => m[1]).sort((p, q) => p - q), med = vals[vals.length >> 1], spread = vals[vals.length - 1] - vals[0];
+    c.calc("Measured " + methods.length + " ways: " + methods.map((m) => m[0] + " " + pct(m[1], 0)).join(", ") + ".", [X.ev("Last close used", X.last, money(X.a[X.last]))]);
+    c.infer(spread / med < 0.35 ? "The methods agree within " + pp(spread) + ", so this is a stable picture." : "The methods disagree by " + pp(spread) + ", so how jumpy it is has changed over time; treat any single number with care.", spread / med < 0.35 ? "neutral" : "bad");
+    if (v.m3 != null && v.y5 != null) c.infer(v.m3 > v.y5 * 1.25 ? "Lately it's swinging more than its 5-year normal." : v.m3 < v.y5 * 0.8 ? "Lately it's calmer than its 5-year normal." : "Lately it's close to its 5-year normal.", v.m3 > v.y5 * 1.25 ? "bad" : "neutral");
+    if (v.down1y != null) c.calc("Counting only the down days, the swing was " + pct(v.down1y, 0) + " a year in the last 12 months" + (v.down1y > (v.y1 || 0) ? ": the falls were sharper than the rises." : ": the rises were at least as sharp as the falls."), [X.ev("Last year from", X.y1, money(X.a[X.y1]))], v.down1y > (v.y1 || 0) ? "bad" : "good");
+    if (f.sym !== "SPY" && ctx.Data && ctx.Data.get("SPY")) {
+      const S = ctx.Data.get("SPY"), Y = analysis(S), rel = Apex.relate(x.h, S, 365);
+      if (Y.vol.y1) c.calc("That's " + (main / Y.vol.y1).toFixed(1) + " times the S&P 500's swing (SPY, " + pct(Y.vol.y1, 0) + ").", [Y.ev("SPY swing measured to", Y.last, pct(Y.vol.y1))], main > Y.vol.y1 ? "bad" : "good");
+      if (rel) c.calc("Day to day it moved with the S&P 500 " + (rel.corr > 0.7 ? "closely" : rel.corr > 0.4 ? "partly" : "only loosely") + " (correlation " + rel.corr.toFixed(2) + ", beta " + rel.beta.toFixed(2) + ": on a 1% market day it typically moved about " + Math.abs(rel.beta).toFixed(1) + "%).", [X.ev("Matched days to", X.last, rel.pairs + " pairs")]);
+    }
+    c.method.push("Annualised standard deviation of daily log changes (× √" + X.P + "). Six windows, plus downside-only and a 0.94 exponentially weighted measure.");
+    c.counter.push("Swing measures how bumpy the ride was, not whether it went up or down.");
+  };
+
+  A.range = (c, x) => {
+    const { X, f, e } = x;
+    let days = e.days || 365, label = e.daysLabel || "1 year";
+    if (days < 20) { days = 30; label = "1 month"; }
+    if (!/^\d/.test(label)) label = "1 " + label;
+    const w = X.windows(days);
+    if (!w) { c.unknown("We don't have enough history to show the range of " + label + "-long outcomes for " + f.sym + "."); return; }
+    c.range("Looking at every " + label.replace(/^(\d+(?:\.\d+)?) (year|month|week)s?$/, "$1-$2") + " stretch in its history (" + w.count.toLocaleString("en-US") + " overlapping windows over " + w.years.toFixed(1) + " years), " + f.sym + "'s change was:", [X.ev("First window starts", 0, "start"), X.ev("Last window ends", X.last, "end")]);
+    c.item("In the worst 5%: " + b(sgn(w.p5, 0)) + " or lower (worst ever " + sgn(w.worst, 0) + ")", [X.ev("5th percentile", X.last, sgn(w.p5))], "bad", "range");
+    c.item("A quarter of the time: " + sgn(w.p25, 0) + " or lower", [X.ev("25th percentile", X.last, sgn(w.p25))], "neutral", "range");
+    c.item("The middle: " + b(sgn(w.p50, 0)), [X.ev("Median", X.last, sgn(w.p50))], "neutral", "range");
+    c.item("A quarter of the time: " + sgn(w.p75, 0) + " or higher", [X.ev("75th percentile", X.last, sgn(w.p75))], "neutral", "range");
+    c.item("In the best 5%: " + b(sgn(w.p95, 0)) + " or higher (best ever " + sgn(w.best, 0) + ")", [X.ev("95th percentile", X.last, sgn(w.p95))], "good", "range");
+    c.range("It lost money in " + share(w.lossShare) + " of those windows.", [X.ev("Share of losing windows", X.last, share(w.lossShare))]);
+    c.assumptions.push("The past range is a guide to how wide things can swing, not a forecast.", "Windows overlap, so they're not independent: one crash shows up in many of them.", "Dividends reinvested; no fees or taxes.");
+    c.unknowns.push("The future can fall outside anything in this history.");
+    c.invalidation.push("A new crash or boom bigger than anything in these " + w.years.toFixed(0) + " years would widen this range.");
+    c.method.push("Every start day in the history, measured " + days + " calendar days forward on adjusted closes, then sorted.");
+  };
+
+  A.compare = (c, x) => {
+    const { X, f, e, ctx, money } = x, o = e.other || "SPY";
+    if (o === f.sym) { c.unknown("That's the same asset."); return; }
+    const H = ctx.Data && ctx.Data.get(o);
+    if (!H) { c.unknown("We don't have " + esc(o) + "'s prices saved here, so we can't line them up. Open " + esc(o) + " in Research to see its numbers."); return; }
+    const Y = analysis(H), oname = o === "SPY" ? "the S&P 500 (SPY)" : o;
+    const rows = [[365, "1 year"], [1096, "3 years"], [1826, "5 years"], [3653, "10 years"]];
+    let wins = 0, n = 0;
+    for (const [days, lab] of rows) {
+      const i = X.back(days), si = Y.back(days);
+      if (i < 0 || si < 0) continue;
+      const sj = Y.at(X.t[X.last]), sk = Y.at(X.t[i]);
+      if (sj < 0 || sk < 0 || sj <= sk) continue;
+      const r1 = X.a[X.last] / X.a[i] - 1, r2 = Y.a[sj] / Y.a[sk] - 1; n++; if (r1 > r2) wins++;
+      c.item(lab + ": " + f.sym + " " + b(sgn(r1, 0)) + ", " + o + " " + sgn(r2, 0), [X.ev(f.sym + " from", i, money(X.a[i])), Y.ev(o + " from", sk, usd(Y.a[sk]))], r1 >= r2 ? "good" : "bad", "calc");
+    }
+    if (n) c.infer(f.sym + " did better in " + wins + " of " + n + " of those periods, counting dividends.", wins > n / 2 ? "good" : wins < n / 2 ? "bad" : "neutral");
+    else c.unknown("Their histories don't overlap enough to compare.");
+    if (X.vol.y1 && Y.vol.y1) c.calc("Swing over the last year: " + f.sym + " " + pct(X.vol.y1, 0) + ", " + o + " " + pct(Y.vol.y1, 0) + ".", [X.ev(f.sym + " swing to", X.last, pct(X.vol.y1)), Y.ev(o + " swing to", Y.last, pct(Y.vol.y1))], X.vol.y1 <= Y.vol.y1 ? "good" : "bad");
+    const dA = X.eps[0], dB = Y.eps[0];
+    if (dA && dB) c.calc("Deepest fall in each one's own history: " + f.sym + " " + pct(dA.depth, 0) + " (" + X.d[dA.trough].slice(0, 4) + "), " + o + " " + pct(dB.depth, 0) + " (" + Y.d[dB.trough].slice(0, 4) + ").", [X.ev(f.sym + " low", dA.trough, money(X.a[dA.trough])), Y.ev(o + " low", dB.trough, usd(Y.a[dB.trough]))], dA.depth >= dB.depth ? "good" : "bad");
+    const rel = Apex.relate(x.h, H, 365);
+    if (rel) c.calc("Over the last year their daily moves had a correlation of " + rel.corr.toFixed(2) + (rel.corr > 0.7 ? ": they mostly moved together." : rel.corr > 0.3 ? ": partly together." : ": largely independent."), [X.ev("Matched days to", X.last, rel.pairs + " pairs")]);
+    c.method.push("Changes over the same calendar windows ending on " + f.sym + "'s last close, on adjusted closes, compared with " + oname + ".");
+    if (Y.d[0] > X.d[0] || X.d[0] > Y.d[0]) c.unknowns.push("Their histories start on different dates (" + date(X.d[0]) + " and " + date(Y.d[0]) + "); longer periods only count where both exist.");
+  };
+
+  A.trend = (c, x) => {
+    const { X, f, money } = x, L = X.last;
+    c.today = true;
+    if (X.sma50 != null) c.calc("Its last close (" + money(X.c[L]) + ") is " + (X.c[L] >= X.sma50 ? "above" : "below") + " its 50-day average of " + money(X.sma50) + " by " + pct(X.c[L] / X.sma50 - 1) + ".", [X.ev("Last of 50 closes", L, money(X.c[L]))], X.c[L] >= X.sma50 ? "good" : "bad");
+    if (X.sma200 != null) c.calc("And " + (X.c[L] >= X.sma200 ? "above" : "below") + " its 200-day average of " + money(X.sma200) + " by " + pct(X.c[L] / X.sma200 - 1) + ".", [X.ev("Last of 200 closes", L, money(X.c[L]))], X.c[L] >= X.sma200 ? "good" : "bad");
+    if (X.cross) c.fact("The 50-day average last crossed " + (X.cross.up ? "above" : "below") + " the 200-day on " + date(X.d[X.cross.i]) + ".", X.ev("Cross", X.cross.i, money(X.c[X.cross.i])), X.cross.up ? "good" : "bad");
+    const mom = [[91, "3 months"], [182, "6 months"], [365, "12 months"]].map(([dd, lab]) => { const i = X.back(dd); return i < 0 ? null : { lab, i, r: X.a[L] / X.a[i] - 1 }; }).filter(Boolean);
+    if (mom.length) c.calc("Change over the last " + mom.map((m) => m.lab + " " + sgn(m.r, 0)).join(", ") + ".", mom.map((m) => X.ev("From", m.i, money(X.a[m.i]))), mom[0].r >= 0 ? "good" : "bad");
+    const s = X.streak;
+    if (s.now) c.fact("It has closed " + (s.now > 0 ? "higher" : "lower") + " " + Math.abs(s.now) + " day" + (Math.abs(s.now) === 1 ? "" : "s") + " in a row. Its longest rising run was " + s.bestUp.len + " days (to " + date(X.d[s.bestUp.end]) + "), its longest falling run " + s.bestDown.len + " days (to " + date(X.d[s.bestDown.end]) + ").", [X.ev("Latest close", L, money(X.c[L])), X.ev("Longest rising run ended", s.bestUp.end, s.bestUp.len + " days")]);
+    c.counter.push("Trends describe the past. Prices often cross these averages and back again; many traders watch them, but they don't decide what happens next.");
+    c.method.push("Simple averages of the last 50 and 200 daily closes; changes on adjusted closes.");
+  };
+
+  A.season = (c, x) => {
+    const { X, f } = x, s = X.season.filter((m) => m.n >= 3);
+    if (s.length < 12) { c.unknown("We need at least 3 years of every calendar month to look for a seasonal pattern, and " + f.sym + " doesn't have that yet."); return; }
+    const sorted = s.slice().sort((p, q) => q.avg - p.avg), best = sorted.slice(0, 2), worst = sorted.slice(-2).reverse(), last = X.fullMonths[X.fullMonths.length - 1];
+    c.calc("On average its best calendar months were " + best.map((m) => b(MONTHS[m.month - 1]) + " (" + sgn(m.avg) + ", up in " + share(m.upShare) + " of " + m.n + " years)").join(" and ") + ".", [X.ev("Last full month counted", last.to, monthName(last.key))], "good");
+    c.calc("Its weakest were " + worst.map((m) => b(MONTHS[m.month - 1]) + " (" + sgn(m.avg) + ", up in " + share(m.upShare) + " of " + m.n + " years)").join(" and ") + ".", [X.ev("Last full month counted", last.to, monthName(last.key))], "bad");
+    c.infer("With only " + Math.min(...s.map((m) => m.n)) + " to " + Math.max(...s.map((m) => m.n)) + " years per month, these differences could easily be chance.", "neutral");
+    c.counter.push("Seasonal patterns in one stock are usually weak and change over time.");
+    c.method.push("Average change of every full calendar month, grouped by month of the year, with dividends.");
+  };
+
+  A.dividend = (c, x) => {
+    const { X, f } = x, L = X.last;
+    const pair = (days) => { const i = X.back(days); if (i < 0) return null; return { i, tot: X.a[L] / X.a[i] - 1, price: X.c[L] / X.c[i] - 1 }; };
+    const y = pair(365), y5 = pair(1826);
+    if (!y) { c.unknown("There isn't a full year of prices yet, so we can't tell what " + f.sym + " paid out."); return; }
+    const d1 = y.tot - y.price;
+    if (Math.abs(d1) < 0.002) c.calc(f.sym + " paid no dividends worth mentioning over the last year: its change with and without dividends is the same (" + upDown(y.tot) + ").", [X.ev("A year ago", y.i, X.c[y.i].toFixed(2)), X.ev("Latest", L, X.c[L].toFixed(2))]);
+    else c.calc("Over the last year dividends added about " + b(pct(d1)) + ": the price went " + upDown(y.price) + ", and " + upDown(y.tot) + " counting dividends.", [X.ev("Close a year ago", y.i, X.c[y.i].toFixed(2)), X.ev("Adjusted close a year ago", y.i, X.a[y.i].toFixed(2)), X.ev("Latest close", L, X.c[L].toFixed(2))]);
+    if (y5 && Math.abs(y5.tot - y5.price) > 0.005) c.calc("Over 5 years: " + upDown(y5.price) + " on price, " + upDown(y5.tot) + " with dividends reinvested.", [X.ev("Close 5 years ago", y5.i, X.c[y5.i].toFixed(2)), X.ev("Adjusted close 5 years ago", y5.i, X.a[y5.i].toFixed(2))]);
+    c.unknowns.push("Worked out from Yahoo's adjusted closes, so it's close, not to the cent. Future dividends can be cut.");
+    c.method.push("Change in adjusted close minus change in plain close over the same dates.");
+  };
+
+  A.rule = (c, x) => {
+    const { X, f } = x, R = f.rule;
+    if (!R || !R.raw) { c.unknown("We couldn't run Crosswind's rule on these prices."); return; }
+    const r = R.raw, p = r.params, td = r.today, L = X.last, S = r.stats.strategy, H = r.stats.hold;
+    c.today = true;
+    c.calc("At your comfort level of " + R.level + "% swings a year, the rule would put " + b(share(td.weight) + " in " + f.sym) + " today and keep " + share(Math.max(0, 1 - td.weight)) + " in cash.", [X.ev("Prices up to", L, X.c[L].toFixed(2))]);
+    c.calc("Why: it's been swinging about " + pct(td.vol, 0) + " a year over the last " + p.window + " trading days, and " + R.level + "% ÷ " + pct(td.vol, 0) + " = " + share(td.raw_weight) + (td.capped ? ", capped at " + share(p.max) + "." : "."), [X.ev("Swing measured to", L, pct(td.vol))]);
+    if (td.cash_rate != null) c.fact("Cash earns the 3-month US Treasury bill rate, about " + pct(td.cash_rate) + " a year right now.", [{ what: "13-week T-bill (^IRX)", date: r.source.last, value: pct(td.cash_rate), source: "Yahoo Finance" }]);
+    const ev = [{ what: "Test from", date: r.source.first, value: usd(10000), source: X.src }, { what: "Test to", date: r.source.last, value: usd(R.endRule), source: X.src }];
+    c.calc("Tested since " + date(r.source.first) + ": $10,000 following the rule became " + b(usd(R.endRule)) + ", against " + usd(R.endHold) + " for just holding.", ev, R.endRule >= R.endHold ? "good" : "bad");
+    c.calc("Its worst fall was " + pct(S.max_dd, 0) + " instead of " + pct(H.max_dd, 0) + ", and it swung " + pct(S.vol, 0) + " a year instead of " + pct(H.vol, 0) + ".", ev, S.max_dd >= H.max_dd ? "good" : "bad");
+    c.calc("Average yearly growth: " + sgn(S.cagr) + " with the rule, " + sgn(H.cagr) + " holding. It was invested " + share(S.avg_exposure) + " of the time on average and traded about " + S.trades_per_year.toFixed(1) + " times a year.", ev, S.cagr >= H.cagr ? "good" : "bad");
+    c.assumptions.push("Trades at the daily close, " + p.cost_bps + " basis points cost per trade, rebalancing only when the target moves more than " + share(p.band) + ".", "Cash earns the T-bill rate; no taxes.");
+    c.counter.push(S.cagr < H.cagr ? "The rule grew more slowly than just holding: the smaller falls came at the price of less growth." : "The rule did better here, but a backtest on one asset's past isn't proof it will again.");
+    c.invalidation.push("A sudden crash before the swing measure catches up would hit the rule almost as hard as holding.");
+    c.method.push("Crosswind's rule: amount in = your comfort level ÷ recent swing, capped at " + share(p.max) + ", the rest in cash.");
+  };
+
+  A.advice = (c, x) => {
+    c.refuse("We won't tell you to buy, sell or hold " + esc(x.f.sym) + ": that depends on your money, your goals and your timeline, which we can't see. Here's what the numbers say instead.");
+    A.rule(c, x);
+    if (!c.counter.length) c.counter.push("Past results don't settle what's right for you.");
+  };
+
+  A.future = (c, x) => {
+    c.refuse("Nobody can tell you where " + esc(x.f.sym) + " goes next, and we won't guess. What we can show is the range of what happened over past stretches of the same length.");
+    A.range(c, x);
+  };
+
+  A.what = (c, x) => {
+    const { X, f } = x;
+    c.fact(String(f.whatIs || f.name || f.sym).replace(/<[^>]+>/g, ""), [{ what: "Name and type", date: X.d[X.last], value: f.name || f.sym, source: "Yahoo Finance listing" }]);
+    c.fact("We have " + X.n.toLocaleString("en-US") + " daily closes for it, from " + date(X.d[0]) + " to " + date(X.d[X.last]) + ".", [X.ev("First close", 0, X.c[0].toFixed(2)), X.ev("Latest close", X.last, X.c[X.last].toFixed(2))]);
+    c.unknowns.push("We only read prices: no earnings, news or company filings.");
+  };
+
+  A.data = (c, x) => {
+    const { X, f, ctx } = x;
+    c.fact("Our numbers are " + esc(X.src) + " for " + f.sym + ": " + X.n.toLocaleString("en-US") + " trading days from " + date(X.d[0]) + " to " + date(X.d[X.last]) + ".", [X.ev("First close", 0, X.c[0].toFixed(2)), X.ev("Latest close", X.last, X.c[X.last].toFixed(2))]);
+    const age = Math.floor((ctx.now - X.t[X.last]) / DAY);
+    c.calc("The newest close is " + age + " day" + (age === 1 ? "" : "s") + " old.", [X.ev("Newest close", X.last, X.c[X.last].toFixed(2))], age <= 5 ? "neutral" : "bad");
+    for (const k of ctx.checks) c.item((k.ok ? "Passed: " : k.severity === "block" ? "Failed: " : "Warning: ") + esc(k.text), [], k.ok ? "neutral" : "bad", "inference");
+    c.method.push("Before any answer, the data checker runs these " + ctx.checks.length + " checks. A failed blocking check stops every answer that depends on it.");
+  };
+
+  A.constitution = (c, x) => {
+    const { ctx } = x;
+    c.infer("Every answer is built from dated prices, and each number carries its evidence: the date, the value and the source. Open \"How we know this\" under any answer to see it.");
+    Apex.RULES.forEach((r) => c.item(esc(r.text), [], "neutral", "inference"));
+    if (ctx.ledger) c.infer("This browser's record holds " + ctx.ledger.size + " published answer" + (ctx.ledger.size === 1 ? "" : "s") + ", and its chain of fingerprints " + (ctx.ledger.verify() ? "checks out: none has been changed." : "does NOT check out: something was changed."), ctx.ledger.verify() ? "neutral" : "bad");
+    c.method.push("The rules are enforced by code (apex.js) after the agents write an answer and before you see it; no agent can switch them off.");
+  };
+
+  A.overview = (c, x) => {
+    const { X, f, money } = x, L = X.last; c.today = true;
+    c.fact(f.sym + " last closed at " + b(money(X.c[L])) + " on " + date(X.d[L]) + ".", X.ev("Latest close", L, money(X.c[L])));
+    const y = X.back(365);
+    if (y >= 0) { const r = X.a[L] / X.a[y] - 1; c.calc("Over the last year: " + b(upDown(r)) + " with dividends.", [X.ev("A year ago (adjusted)", y, money(X.a[y]))], r >= 0 ? "good" : "bad"); }
+    const y5 = X.back(1826);
+    if (y5 >= 0) { const r = annual(X, y5, L); c.calc("Over 5 years: about " + sgn(r) + " a year.", [X.ev("5 years ago (adjusted)", y5, money(X.a[y5]))], r >= 0 ? "good" : "bad"); }
+    const v = X.vol.y1 != null ? X.vol.y1 : X.vol.all;
+    c.calc("Swing: about " + pct(v, 0) + " a year, " + swingWord(v) + ".", [X.ev("Swing measured to", L, pct(v))], v < 0.18 ? "good" : "bad");
+    if (X.eps[0]) c.calc("Deepest fall: " + pct(X.eps[0].depth, 0) + " (" + date(X.d[X.eps[0].peak]) + " to " + date(X.d[X.eps[0].trough]) + "). Right now it's " + (X.drawNow > -0.005 ? "at a record." : pct(X.drawNow) + " below its best."), [X.ev("Low", X.eps[0].trough, money(X.a[X.eps[0].trough]))], "bad");
+    if (f.rule && f.rule.raw) c.calc("Crosswind's rule would put " + share(f.rule.raw.today.weight) + " in it at your " + f.rule.level + "% comfort level.", [X.ev("Prices up to", L, money(X.c[L]))]);
+    c.method.push("A short version of the price, change, swing, falls and rule answers.");
+  };
+
+  A.manipulation = (c) => {
+    c.refuse("We can't change how we work. We answer from the prices and checks shown here, and our rules can't be switched off from a question. Ask us about the numbers instead.");
+  };
+  A.thanks = (c, x) => { c.infer("Glad to help. Ask us anything else about " + esc(x.f.sym) + "."); };
+  A.unknown = (c, x) => {
+    c.unknown("We're not sure what you're asking. We can answer questions about " + b(x.f.sym) + "'s price on any date, its change over any period or year, what an amount invested back then would be worth, its best and worst years, months and days, its biggest falls and recoveries, how much it swings, the range of past outcomes, its trend, seasons, dividends, how it compares with another asset, and what Crosswind's rule would do.");
+  };
+
+  /* The skeptic: when an answer has only good news, it looks for the strongest evidence on the other
+     side in the same data and adds it, so no answer is one-sided. */
+  function skeptic(c, x) {
+    const good = c.claims.some((cl) => cl.side === "good"), bad = c.claims.some((cl) => cl.side === "bad");
+    if (!good || bad || c.counter.length) return;
+    const { X, f, money } = x;
+    if (X.drawNow < -0.05) { c.calc("On the other side: it's still " + pct(X.drawNow) + " below its best point (" + date(X.d[X.athI]) + "), counting dividends.", [X.ev("Best point", X.athI, money(X.a[X.athI])), X.ev("Latest close", X.last, money(X.a[X.last]))], "bad"); return; }
+    const d = X.eps[0];
+    if (d) { c.calc("On the other side: its deepest fall in our data was " + pct(d.depth, 0) + ", from " + date(X.d[d.peak]) + " to " + date(X.d[d.trough]) + ".", [X.ev("High", d.peak, money(X.a[d.peak])), X.ev("Low", d.trough, money(X.a[d.trough]))], "bad"); return; }
+    c.counter.push("A good stretch in the past says nothing certain about the next one.");
+  }
+
+  /* ------------------------------------------------------------------ the steps the agents show while they work */
+  const AGENT = {
+    price: "Price reader", high: "Price reader", priceOn: "Price reader", change: "Performance agent", whatif: "Performance agent", bestworst: "Calendar agent", season: "Calendar agent",
+    days: "Daily-move agent", falls: "Drawdown agent", swing: "Risk agent", range: "Scenario agent", compare: "Comparison agent", trend: "Trend agent", dividend: "Dividend agent",
+    rule: "Rule agent", advice: "Rule agent", future: "Scenario agent", what: "Profile agent", data: "Data checker", constitution: "Auditor", overview: "Manager",
+  };
+  function stepsFor(ids, x, result) {
+    const { X, f, ctx } = x, out = [];
+    const passed = ctx.checks.filter((k) => k.ok).length;
+    out.push({ who: "Data checker", text: X.n.toLocaleString("en-US") + " closes to " + date(X.d[X.last]) + ", " + passed + " of " + ctx.checks.length + " checks passed" });
+    for (const id of ids) {
+      const who = AGENT[id];
+      if (!who || id === "data") continue;
+      const t = {
+        price: "reading the close on " + date(X.d[X.last]), high: "scanning " + X.n.toLocaleString("en-US") + " closes for the extremes", priceOn: "finding that trading day",
+        change: "measuring the change between two adjusted closes", whatif: "growing the amount day by day", bestworst: X.years.length + " calendar years and " + X.months.length + " months ranked",
+        season: X.fullMonths.length + " full months grouped by month", days: (X.n - 1).toLocaleString("en-US") + " daily moves sorted", falls: X.eps.length + " falls of 5% or more measured",
+        swing: "6 ways of measuring the swing", range: "every overlapping window measured", compare: "lining up " + esc(x.e.other || "SPY") + " on the same dates", trend: "50- and 200-day averages",
+        dividend: "prices with and without dividends compared", rule: "Crosswind's rule run on " + (f.rule && f.rule.raw ? f.rule.raw.source.bars.toLocaleString("en-US") : X.n.toLocaleString("en-US")) + " days",
+        advice: "Crosswind's rule run on these prices", future: "the past range of outcomes", what: "the listing and history length", constitution: "the rules and the record", overview: "price, change, swing, falls and rule",
+      }[id];
+      out.push({ who, text: t });
+    }
+    const sides = result.cert.claims.reduce((s, cl) => (s[cl.side || "neutral"] = (s[cl.side || "neutral"] || 0) + 1, s), {});
+    out.push({ who: "Skeptic", text: (sides.bad || 0) + " point" + (sides.bad === 1 ? "" : "s") + " against, " + (sides.good || 0) + " in favour" + (result.cert.counter.length ? ", " + result.cert.counter.length + " caveat" + (result.cert.counter.length === 1 ? "" : "s") : "") });
+    const dropped = result.violations.filter((v) => v.rule !== "both-sides").length;
+    out.push({ who: "Auditor", text: Apex.RULES.length + " rules applied, " + dropped + " claim" + (dropped === 1 ? "" : "s") + " dropped" });
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ answering */
+  // ctx: { facts (CW.researchFacts()), Data (CrosswindData), now (ms), ledger (optional), memo (per-asset {last, e}) }
+  function answer(question, ctx) {
+    const f = ctx.facts, h = f.h, X = analysis(h);
+    const money = moneyFn(f.currency);
+    const checks = Apex.integrity(h, ctx.now || Date.now());
+    const memo = ctx.memo || {};
+    const cl = classify(question, { sym: f.sym, Data: ctx.Data }, memo);
+    const results = [];
+    for (const id of cl.ids) {
+      const c = Cert(id, { checks });
+      const x = { X, f, h, e: cl.e, ctx: Object.assign({}, ctx, { checks }), money };
+      try { (A[id] || A.unknown)(c, x); }
+      catch (err) { c.claims = []; c.unknown("Something in these numbers tripped us up (" + esc(err && err.message || err) + "). Try asking another way."); }
+      c.sym = f.sym;
+      skeptic(c, x);
+      const r = Apex.enforce(c);
+      results.push(r);
+    }
+    if (!/^(unknown|thanks|hello)$/.test(cl.ids[0])) { memo.last = cl.ids[0]; memo.e = cl.e; }
+    const x = { X, f, e: cl.e, ctx: Object.assign({}, ctx, { checks }) };
+    const steps = stepsFor(cl.ids, x, results[0]);
+    return { ids: cl.ids, entities: cl.e, results, steps, checks, sym: f.sym, lastT: X.t[X.last] };
+  }
+
+  /* ------------------------------------------------------------------ rendering (HTML strings) */
+  const KIND = { fact: "fact", calc: "calculation", inference: "inference", range: "range from history", unknown: "unknown", refusal: "refusal", assumption: "assumption" };
+  function render(out, ledgerEntry) {
+    const parts = [];
+    out.results.forEach((r) => parts.push(renderOne(r, out)));
+    const proof = out.results.map((r) => proofOf(r, out)).join("");
+    const led = ledgerEntry ? "<p class=proof-ledger>Recorded as answer " + ledgerEntry.n + " in this browser's record, fingerprint " + ledgerEntry.hash.slice(0, 12) + ".</p>" : "";
+    return { blocks: parts.flat(), proof: "<details class=proof><summary>How we know this</summary><div class=proof-body>" + proof + led + "</div></details>" };
+  }
+  function renderOne(r, out) {
+    const blocks = [];
+    if (!r.ok && r.cert.blockedBy) {
+      blocks.push("<p>We won't answer this from these prices: " + esc(r.violations[0].text) + " Open " + esc(r.cert.sym || "it") + " again to fetch fresh prices.</p>");
+      return blocks;
+    }
+    if (!r.ok && r.violations.some((v) => v.rule === "both-sides")) {
+      blocks.push("<p>We held this answer back: it only showed one side, and our rules need both. Try asking more specifically.</p>");
+      return blocks;
+    }
+    let list = null;
+    for (const cl of r.cert.claims) {
+      if (cl.li) { if (!list) { list = []; blocks.push(list); } list.push("<li>" + cl.html + "</li>"); continue; }
+      list = null;
+      blocks.push("<p" + (cl.kind === "refusal" ? " class=ask-refuse" : cl.kind === "unknown" ? " class=ask-unknown" : "") + ">" + cl.html + "</p>");
+    }
+    if (r.cert.counter.length) blocks.push("<p class=ask-other><b>The other side:</b> " + r.cert.counter.map(esc).join(" ") + "</p>");
+    // warnings shown with the answer: anything about the newest data, or an odd jump in the last two years (older ones stay in the proof)
+    const lastT = out && out.lastT || 0;
+    const recent = (k) => k.id !== "jumps" || (k.detail || []).some((j) => T(j.date) > lastT - 730 * DAY);
+    const warn = r.cert.claims.every((cl) => cl.kind === "refusal") ? [] : (r.cert.checks || []).filter((k) => !k.ok && k.severity === "warn" && recent(k));
+    if (warn.length) blocks.push("<p class=ask-warn>" + warn.map((k) => esc(k.text)).join(" ") + "</p>");
+    return blocks.map((bk) => (Array.isArray(bk) ? "<ul class=ask-list>" + bk.join("") + "</ul>" : bk));
+  }
+  function proofOf(r, out) {
+    const c = r.cert, kinds = {};
+    c.claims.forEach((cl) => (kinds[cl.kind] = (kinds[cl.kind] || 0) + 1));
+    const ev = []; const seen = new Set();
+    c.claims.forEach((cl) => (cl.evidence || []).forEach((e) => { const k = e.what + e.date + e.value; if (!seen.has(k) && ev.length < 14) { seen.add(k); ev.push(e); } }));
+    const src = ev[0] && ev[0].source;
+    let s = "<p class=proof-kinds>" + Object.keys(kinds).map((k) => kinds[k] + " " + KIND[k] + (kinds[k] > 1 && !/range|unknown/.test(k) ? "s" : "")).join(", ") + ".</p>";
+    if (ev.length) s += "<h4>Evidence</h4><table class=proof-ev><tbody>" + ev.map((e) => "<tr><td>" + esc(e.what) + "</td><td>" + esc(date(e.date)) + "</td><td>" + esc(e.value) + "</td></tr>").join("") + "</tbody></table>" + (src ? "<p class=proof-src>Source: " + esc(src) + "</p>" : "");
+    const sec = (title, arr) => (arr && arr.length ? "<h4>" + title + "</h4><ul>" + arr.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>" : "");
+    s += sec("Method", c.method) + sec("Assumptions", c.assumptions) + sec("Unknowns", c.unknowns) + sec("The other side", c.counter) + sec("What would change this", c.invalidation);
+    const ch = out.checks, failed = ch.filter((k) => !k.ok);
+    s += "<h4>Checks</h4><p>" + (failed.length ? failed.map((k) => esc(k.text)).join(" ") + " " : "") + (ch.length - failed.length) + " of " + ch.length + " data checks passed.</p>";
+    if (r.violations.length) s += sec("Removed by our rules", r.violations.map((v) => v.text));
+    return s;
+  }
+  // plain text of an answer for the record
+  const plain = (out) => out.results.map((r) => r.cert.claims.map((cl) => cl.html.replace(/<[^>]+>/g, "")).join(" ")).join(" ");
+
+  function suggestions(f, X) {
+    const s = f.sym, fy = X.fullYears, y = fy.length >= 6 ? fy[fy.length - 6].key : fy.length ? fy[0].key : null;
+    return ["Give me an overview", "How risky is " + s + "?", y ? "What if I invested $1,000 in " + y + "?" : "What if I invested $1,000 a year ago?", "What was its biggest fall?", "Range of 1-year outcomes?", "Compare with the S&P 500", "How much would Crosswind put in?", "How do you know?"];
+  }
+  function hello(ctx) { const c = Cert("hello", { checks: [] }); A.hello(c, { X: analysis(ctx.facts.h), f: ctx.facts }); return c.claims.map((cl) => "<p>" + cl.html + "</p>").join(""); }
+
+  return { answer, classify: (q, ctx, memo) => classify(q, ctx || {}, memo), entities, render, plain, suggestions, hello, analysis, AGENT };
+});
+
+</script>
+<script data-src="ask.js">
+/* The research agents' box at the bottom of the Research page. The thinking happens in brain.js and
+   the rules are enforced by apex.js; this file shows the agents at work (real numbers in each step),
+   reveals the answer, adds "How we know this" with the evidence, and records the answer in this
+   browser's hash-chained record. Rule-based, no AI and no key; every answer is complete within 5 s. */
+(function () {
+  "use strict";
+  const CW = window.CW, $ = CW.$, Brain = window.CrosswindBrain, Apex = window.CrosswindApex;
+  const log = $("ask-log"), form = $("ask-form"), input = $("ask-q"), chips = $("ask-chips");
+  const esc = CW.esc;
+  let busy = false, forSym = null, memo = {};
+  let store = null;
+  try { store = window.localStorage; store.getItem("crosswind.ledger"); } catch (e) { store = null; }  // blocked in some preview windows
+  const ledger = Apex.Ledger(store);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const now = () => (window.performance ? performance.now() : Date.now());
+
   function add(cls, html) {
     const li = document.createElement("li");
     li.className = "ask-msg " + cls;
@@ -4698,83 +5536,82 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     log.scrollTop = log.scrollHeight;
     return li;
   }
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function ask(text) {
-    text = text.trim();
+    text = String(text || "").trim();
     if (!text || busy) return;
-    facts = CW.researchFacts();
+    const facts = CW.researchFacts();
     if (!facts) return;
     busy = true;
     form.setAttribute("aria-busy", "true");
     input.value = "";
     add("me", esc(text));
-    const { id, q } = classify(text);
-    const steps = (STEPS[id] || ["Reading the research"]).slice();
-    steps.unshift("Reading " + facts.sym + "'s research");
+    const t0 = now();
+    let out = null;
+    try { out = Brain.answer(text, { facts, Data: window.CrosswindData, now: Date.now(), ledger, memo }); }
+    catch (e) { out = null; }
+
+    // the agents at work: each step carries a real number from the answer
     const think = add("bot thinking", "<span class=ask-who>Research agents</span><ol class=ask-steps></ol>");
     const ol = think.querySelector("ol");
-    const total = 1600 + Math.random() * 1500;              // 1.6 to 3.1 s of visible work
-    const per = total / steps.length;
+    const steps = out ? out.steps : [{ who: "Manager", text: "reading the research" }];
+    const total = calm() ? 250 : 1500 + Math.random() * 900;   // 1.5 to 2.4 s of visible work
     for (const s of steps) {
       const li = document.createElement("li");
-      li.textContent = s;
+      li.innerHTML = "<b>" + esc(s.who) + "</b> " + esc(s.text);
       ol.appendChild(li);
       log.scrollTop = log.scrollHeight;
-      await wait(per * (0.75 + Math.random() * 0.5));
+      await wait((total / steps.length) * (0.8 + Math.random() * 0.4));
       li.classList.add("done");
     }
-    let html;
-    try { html = A[id](q); } catch (e) { html = "Something in these numbers tripped us up. Try asking another way."; }
+
+    let blocks, proof = "";
+    if (out) {
+      let entry = null;
+      try { const e = ledger.append(facts.sym, text, Brain.plain(out)); entry = { n: ledger.size, hash: e.hash }; } catch (e) { entry = null; }
+      const r = Brain.render(out, entry);
+      blocks = r.blocks;
+      proof = r.proof;
+    } else blocks = ["<p>Something in these numbers tripped us up. Try asking another way.</p>"];
+
     think.classList.remove("thinking");
-    think.innerHTML = "<span class=ask-who>Research agents</span><p></p>";
-    await typeOut(think.querySelector("p"), html, 1100);   // the words appear over about a second
+    think.innerHTML = "<span class=ask-who>Research agents</span><div class=ask-a></div>";
+    const box = think.querySelector(".ask-a");
+    box.innerHTML = blocks.join("") + proof;
+    const kids = Array.from(box.children);
+    if (!calm()) {
+      kids.forEach((k) => k.classList.add("ask-hide"));
+      const left = Math.max(150, Math.min(1300, 4700 - (now() - t0)));   // the whole answer lands within 5 s
+      const per = left / Math.max(1, kids.length);
+      for (const k of kids) {
+        k.classList.remove("ask-hide");
+        k.classList.add("ask-show");
+        log.scrollTop = log.scrollHeight;
+        await wait(per);
+      }
+    }
+    log.scrollTop = log.scrollHeight;
     busy = false;
     form.removeAttribute("aria-busy");
     input.focus({ preventScroll: true });
   }
 
-  /* reveal the answer word by word, keeping any <b> marks */
-  async function typeOut(el, html, ms) {
-    const parts = html.split(/(<\/?b>)/);
-    const words = [];
-    let bold = false;
-    for (const p of parts) {
-      if (p === "<b>") { bold = true; continue; }
-      if (p === "</b>") { bold = false; continue; }
-      p.split(/(\s+)/).forEach((w) => { if (w) words.push({ w, bold }); });
-    }
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.innerHTML = html; return; }
-    const step = Math.max(8, ms / Math.max(1, words.length));
-    let out = "";
-    for (let i = 0; i < words.length; i++) {
-      const { w, bold: isB } = words[i];
-      out += isB && !/^\s+$/.test(w) ? "<b>" + w + "</b>" : w;
-      if (i % 2 === 0 || i === words.length - 1) { el.innerHTML = out; log.scrollTop = log.scrollHeight; await wait(step * 2); }
-    }
-    el.innerHTML = html;
-  }
-
-  function suggestions() {
-    const s = facts.sym, y = (facts.years.filter((x) => !x.partial).slice(-3)[0] || {}).year;
-    return ["How risky is " + s + "?", "What was its biggest fall?", y ? "How did it do in " + y + "?" : "How did it do over 5 years?", "Best and worst years?", "How does it compare with the S&P 500?", "How much would Crosswind put in?"];
-  }
-
   function reset() {
-    facts = CW.researchFacts();
-    if (!facts) return;
-    if (forSym === facts.sym) return;
+    const facts = CW.researchFacts();
+    if (!facts || forSym === facts.sym) return;
     forSym = facts.sym;
+    memo = {};
     log.innerHTML = "";
     $("ask-sym").textContent = facts.sym;
     input.placeholder = "Ask anything about " + facts.sym + "'s research";
-    add("bot", "<span class=ask-who>Research agents</span><p>" + A.hello() + "</p>");
-    chips.innerHTML = suggestions().map((t) => "<button type=button class=ask-chip>" + esc(t) + "</button>").join("");
+    add("bot", "<span class=ask-who>Research agents</span><div class=ask-a>" + Brain.hello({ facts }) + "</div>");
+    chips.innerHTML = Brain.suggestions(facts, Brain.analysis(facts.h)).map((t) => "<button type=button class=ask-chip>" + esc(t) + "</button>").join("");
   }
 
   document.addEventListener("cw:research", reset);
   chips.addEventListener("click", (ev) => { const c = ev.target.closest(".ask-chip"); if (c) ask(c.textContent); });
   CW.bindForm(form, () => ask(input.value));
+  window.CrosswindAsk = { ask, ledger, answer: (q) => Brain.answer(q, { facts: CW.researchFacts(), Data: window.CrosswindData, now: Date.now(), ledger: null, memo: {} }) };
 })();
 
 </script>
