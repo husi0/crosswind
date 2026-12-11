@@ -4,7 +4,7 @@ Crosswind shows how much of your money to put into one stock, fund or coin, and 
 
 ## Download
 
-**[Download Crosswind for Windows](https://github.com/husi0/crosswind/releases/latest/download/Crosswind-Setup.exe)** (Windows 10 or 11, about 120 MB). It installs for your user account without an admin prompt and adds Start menu and desktop shortcuts. The installer isn't code-signed yet, so Windows may warn once: choose **More info**, then **Run anyway**.
+**[Download Crosswind for Windows](https://github.com/husi0/crosswind/raw/main/download/Crosswind-Setup.exe)** (Windows 10 or 11, about 120 MB). It installs for your user account without an admin prompt and adds Start menu and desktop shortcuts. The installer isn't code-signed yet, so Windows may warn once: choose **More info**, then **Run anyway**.
 
 ## What's here
 
