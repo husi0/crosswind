@@ -1,0 +1,30 @@
+{
+  "name": "crosswind",
+  "productName": "Crosswind",
+  "version": "1.0.0",
+  "description": "See how much of your money to put into one stock, fund or coin, based on how much its price swings.",
+  "author": "Crosswind",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "dist": "electron-builder --win nsis --x64" },
+  "build": {
+    "appId": "app.crosswind.desktop",
+    "productName": "Crosswind",
+    "copyright": "Crosswind",
+    "files": ["main.js", "preload.js", "site/**", "build/icon.png"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Crosswind",
+      "artifactName": "Crosswind-Setup.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "Crosswind"
+    }
+  },
+  "devDependencies": { "electron": "45.7.0", "electron-builder": "26.18.0" }
+}
