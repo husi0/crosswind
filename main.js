@@ -9,7 +9,7 @@ let win = null;
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 900, minWidth: 380, minHeight: 560,
-    title: "Crosswind", backgroundColor: "#E9EEF1", show: false,
+    title: "Crosswind", backgroundColor: "#141B22", show: false,
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
