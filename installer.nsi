@@ -2,7 +2,7 @@
 Unicode true
 SetCompressor /SOLID lzma
 !define NAME "Crosswind"
-!define VERSION "1.6.3"
+!define VERSION "1.6.4"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Crosswind"
 Name "${NAME}"
 OutFile "dist\Crosswind-Setup.exe"
@@ -11,7 +11,7 @@ RequestExecutionLevel user
 Icon "build\icon.ico"
 UninstallIcon "build\icon.ico"
 BrandingText "Crosswind ${VERSION}"
-VIProductVersion "1.6.3.0"
+VIProductVersion "1.6.4.0"
 VIAddVersionKey "ProductName" "Crosswind"
 VIAddVersionKey "FileDescription" "Crosswind installer"
 VIAddVersionKey "FileVersion" "${VERSION}"

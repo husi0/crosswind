@@ -1,7 +1,7 @@
 {
   "name": "crosswind",
   "productName": "Crosswind",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "See how much of your money to put into one stock, fund or coin, based on how much its price swings.",
   "author": "Crosswind",
   "main": "main.js",
