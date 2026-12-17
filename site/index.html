@@ -862,6 +862,171 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 }
 
 </style>
+<style>
+/* ==========================================================================
+   Small transitions (transitions.js does the measuring).
+   1 the switch squashes   2 hold to confirm   3 magnetic main buttons
+   4 the time-span pill glides   5 skeletons hand off to the answer
+   6 the search button turns into a progress bar   7 the match list opens from where you type
+   8 the Research search widens when you use it   10 the save heart fills like liquid
+   Everything stays still when the device asks for less motion.
+   ========================================================================== */
+
+/* ---------- 1 switch: the knob stretches while pressed, then squashes into place ---------- */
+.switch input::after {
+  transition: transform 420ms cubic-bezier(.34, 1.56, .64, 1), width 260ms var(--ease-out);
+}
+.switch input:active::after { width: 1.5rem; }
+.switch input:checked:active::after { transform: translateX(.7rem); }
+.switch input.tx-squash::after { animation: tx-squash 380ms var(--ease-out); }
+@keyframes tx-squash {
+  0% { scale: 1; }
+  35% { scale: 1.18 .8; }
+  70% { scale: .94 1.06; }
+  100% { scale: 1; }
+}
+
+/* ---------- 2 hold to confirm: a fill sweeps across while held; let go early and it drains ---------- */
+@property --hold { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+.btn.tx-hold {
+  --hold: 0%;
+  position: relative; overflow: hidden; isolation: isolate; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  transition: --hold 340ms var(--ease-out), border-color 240ms ease;
+}
+/* the fill, and a white copy of the words on top of it, both cut at the same point */
+.btn.tx-hold::before, .btn.tx-hold::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  clip-path: inset(0 calc(100% - var(--hold)) 0 0);
+}
+.btn.tx-hold::before { z-index: -1; background: var(--brick); }
+.btn.tx-hold::after {
+  content: attr(data-label); display: flex; align-items: center; justify-content: center;
+  padding: inherit; color: #fff; white-space: nowrap;
+}
+.btn.tx-hold.is-holding { --hold: 100%; transition: --hold var(--hold-ms, 1300ms) linear, border-color 240ms ease; border-color: var(--brick); }
+.btn.tx-hold.is-held { --hold: 100%; transition: none; animation: tx-held 420ms var(--ease-out); }
+@keyframes tx-held { 40% { transform: scale(1.04); } }
+.btn.tx-hold:active { transform: none; }
+.btn.tx-hold:hover { background-color: transparent; color: var(--brick); border-color: var(--brick); }
+.btn.ghost.tx-hold:hover { color: var(--ink); }
+.tx-hold-hint { display: block; margin-top: .55rem; font-size: .85rem; color: var(--ink-2); min-height: 1.2em; }
+
+/* ---------- 3 magnetic: the main buttons lean toward the pointer, their arrow chip a little more ---------- */
+.tx-magnet { translate: var(--mx, 0) var(--my, 0); transition: translate 520ms cubic-bezier(.34, 1.56, .64, 1); }
+.tx-magnet.is-near { transition: translate 140ms var(--ease-out); }
+.tx-magnet.go::after { translate: calc(var(--mx, 0px) * .7) calc(var(--my, 0px) * .7); transition: translate 520ms cubic-bezier(.34, 1.56, .64, 1); }
+.tx-magnet.is-near.go::after { transition: translate 140ms var(--ease-out); }
+/* the existing press shrink still works: it uses transform, the lean uses translate */
+
+/* ---------- 4 time-span pills: one dark pill glides to the chosen span ---------- */
+.ranges.tx-pill { position: relative; isolation: isolate; }
+.ranges.tx-pill::before {
+  content: ""; position: absolute; z-index: -1; left: 0; top: 0; border-radius: 999px; background: var(--ink);
+  width: var(--pw, 0); height: var(--ph, 0); translate: var(--px, 0) var(--py, 0);
+  transition: translate 460ms var(--ease-io), width 460ms var(--ease-io), height 460ms var(--ease-io), opacity 200ms ease;
+  opacity: var(--po, 0);
+}
+.ranges.tx-pill.tx-still::before { transition: none; }
+.ranges.tx-pill input:checked + span { background: transparent; border-color: transparent; color: var(--paper); transition: color 260ms ease 200ms; }
+.ranges.tx-pill span { transition: color 240ms ease; }
+.ranges.tx-pill label:active span { scale: .96; }
+.ranges.tx-pill span { transition: color 240ms ease, scale 160ms var(--ease-out); }
+
+/* ---------- 5 skeletons: grey lines shaped like the last answer shimmer, then hand off ---------- */
+@property --tx-shine { syntax: "<percentage>"; inherits: true; initial-value: -30%; }
+.tx-skeleton { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.tx-skeleton i {
+  position: absolute; border-radius: 10px;
+  background: linear-gradient(100deg,
+    var(--skel) calc(var(--tx-shine) - 18%), var(--skel-hi) var(--tx-shine), var(--skel) calc(var(--tx-shine) + 18%));
+  background-size: var(--sw, 100vw) 100%; background-position: var(--sx, 0) 0;
+  animation: tx-shine 1500ms linear infinite;
+  transition: opacity 380ms ease, transform 520ms var(--ease-out);
+}
+.tx-skeleton.is-leaving i { opacity: 0; transform: translateY(-6px); }
+.tx-skeleton.is-leaving i:nth-child(2) { transition-delay: 60ms; }
+.tx-skeleton.is-leaving i:nth-child(3) { transition-delay: 120ms; }
+@keyframes tx-shine { from { --tx-shine: -30%; } to { --tx-shine: 130%; } }
+:root { --skel: color-mix(in srgb, var(--ink) 9%, transparent); --skel-hi: color-mix(in srgb, var(--ink) 16%, transparent); }
+.verdict.tx-skel .focus > *:not(.tx-skeleton) { opacity: 0 !important; filter: none !important; animation: none !important; }
+.verdict.tx-skel .focus { opacity: 1 !important; filter: none !important; }
+/* Research: empty parts show grey blocks while prices load, then fade into the real thing */
+#research-asset.tx-loading :is(#r-changes, #r-bumps, #r-falls, #r-years, #r-chart):empty {
+  display: block; border-radius: 14px;
+  background: linear-gradient(100deg,
+    var(--skel) calc(var(--tx-shine) - 18%), var(--skel-hi) var(--tx-shine), var(--skel) calc(var(--tx-shine) + 18%));
+  animation: tx-shine 1500ms linear infinite;
+}
+#research-asset.tx-loading #r-changes:empty { min-height: 4.2rem; max-width: 44rem; }
+#research-asset.tx-loading #r-chart:empty { min-height: 16rem; }
+#research-asset.tx-loading :is(#r-bumps, #r-falls, #r-years):empty { min-height: 7rem; max-width: 46rem; }
+#research-asset.tx-loaded :is(#r-changes, #r-price, #r-chart, #r-bumps, #r-falls, #r-years) { animation: tx-handin 560ms var(--ease-out) both; }
+#research-asset.tx-loaded #r-chart { animation-delay: 70ms; }
+@keyframes tx-handin { from { opacity: 0; filter: blur(3px); transform: translateY(6px); } }
+
+/* ---------- 6 the search button becomes a progress bar while the team works ---------- */
+.find button.tx-progress { overflow: hidden; isolation: isolate; }
+.find button.tx-progress[aria-busy]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; display: block; width: auto; height: auto; margin: 0;
+  border: 0; border-radius: inherit; animation: none;
+  background: rgb(255 255 255 / .2);
+  clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0);
+}
+.find button.tx-progress.is-finishing::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgb(255 255 255 / .2);
+  clip-path: inset(0 0 0 0); animation: tx-progress-out 520ms ease 160ms both;
+}
+@keyframes tx-progress-out { to { opacity: 0; } }
+.find button.tx-progress[aria-busy] { min-width: 11rem; transition: min-width 420ms var(--ease-io), background-color 240ms ease; }
+.find button.tx-progress { transition: min-width 420ms var(--ease-io), background-color 240ms ease, transform 120ms ease; }
+
+/* ---------- 7 the match list opens out of the spot where you are typing ---------- */
+.matches.tx-origin:not([hidden]) { transform-origin: var(--ox, 2rem) 0; animation: tx-menu-in 260ms var(--ease-out) both; }
+@keyframes tx-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.94); } }
+.matches.tx-origin li { animation: tx-row-in 300ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 18ms); }
+@keyframes tx-row-in { from { opacity: 0; transform: translateY(-3px); } }
+
+/* ---------- 8 Research search: compact while you read, full width when you use it ---------- */
+#page-research:has(#research-asset:not([hidden])) .find { max-width: 24rem; transition: max-width 640ms var(--ease-io); }
+#page-research:has(#research-asset:not([hidden])) .find:is(:focus-within, .tx-filled) { max-width: 46rem; }
+#page-research .find { transition: max-width 640ms var(--ease-io); }
+#page-research:has(#research-asset:not([hidden])) .find input { font-size: clamp(1.1rem, 1.8vw, 1.3rem); transition: font-size 640ms var(--ease-io); }
+#page-research:has(#research-asset:not([hidden])) .find:is(:focus-within, .tx-filled) input { font-size: clamp(1.3rem, 2.3vw, 1.75rem); }
+#page-research:has(#research-asset:not([hidden])) .find > label { transition: opacity 300ms ease; }
+
+/* ---------- 10 the save heart fills with liquid ---------- */
+#r-save { position: relative; gap: .6rem; padding-left: 1.2rem; }
+#r-save::before, #r-save::after {
+  content: ""; flex: none; width: 1.15rem; height: 1.05rem;
+  -webkit-mask: var(--heart) no-repeat center / contain; mask: var(--heart) no-repeat center / contain;
+}
+#r-save {
+  --heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 20'%3E%3Cpath d='M11 19s-9-5.3-9-11.3A5 5 0 0 1 11 4.6a5 5 0 0 1 9 3.1C20 13.7 11 19 11 19Z'/%3E%3C/svg%3E");
+  --heart-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 20' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M11 18s-8.2-4.9-8.2-10.3A4.4 4.4 0 0 1 11 5.4a4.4 4.4 0 0 1 8.2 2.3C19.2 13.1 11 18 11 18Z'/%3E%3C/svg%3E");
+  --level: 1.15rem;
+}
+#r-save::before { background: currentColor; -webkit-mask-image: var(--heart-line); mask-image: var(--heart-line); transition: background-color 300ms ease; }
+#r-save::after {
+  position: absolute; left: 1.2rem; top: 50%; margin-top: -.525rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 40' preserveAspectRatio='none'%3E%3Cpath fill='%23D2606B' d='M0 6 C10 0 20 0 30 6 S50 12 60 6 S70 0 80 6 V40 H0Z'/%3E%3C/svg%3E");
+  background-repeat: repeat-x; background-size: 2.3rem 2.4rem;
+  background-position: 0 var(--level);
+  transition: background-position-y 900ms cubic-bezier(.3, .9, .3, 1);
+}
+#r-save[aria-pressed="true"] { --level: -.55rem; }
+#r-save[aria-pressed="true"]::before { background-color: #D2606B; }
+#r-save.tx-pour::after { animation: tx-slosh 900ms linear; }
+#r-save.tx-pour[aria-pressed="true"] { animation: tx-heart-pop 520ms var(--ease-out) 650ms; }
+@keyframes tx-slosh { from { background-position-x: 0; } to { background-position-x: 4.6rem; } }
+@keyframes tx-heart-pop { 45% { transform: scale(1.04); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .switch input::after, .ranges.tx-pill::before, .tx-magnet, .tx-magnet.go::after, #page-research .find, #page-research .find input, #r-save::after { transition: none !important; }
+  .switch input.tx-squash::after, .tx-skeleton i, #research-asset.tx-loading :empty, #research-asset.tx-loaded *, .matches.tx-origin:not([hidden]), .matches.tx-origin li, #r-save.tx-pour::after, #r-save.tx-pour, .btn.tx-hold.is-held { animation: none !important; }
+  .tx-magnet { translate: none; }
+}
+
+</style>
 </head>
 <body>
 <div id="intro" role="img" aria-label="Crosswind" title="Click to skip"><svg class="intro-wind" viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle r="44" pathLength="100" style="--a:0deg"/><circle r="36" pathLength="100" style="--a:70deg"/><circle r="30" pathLength="100" style="--a:150deg"/><circle r="24" pathLength="100" style="--a:210deg"/><circle r="40" pathLength="100" style="--a:290deg"/><circle r="18" pathLength="100" style="--a:330deg"/></svg><div class="intro-logo" aria-hidden="true"><div class="intro-candle blue"><i style="left:calc(var(--u) * 5);top:calc(var(--u) * 3);width:calc(var(--u) * 2.4);height:calc(var(--u) * 26)"></i><i style="left:calc(var(--u) * 3);top:calc(var(--u) * 9);width:calc(var(--u) * 6.4);height:calc(var(--u) * 13)"></i></div><div class="intro-candle red"><i style="left:calc(var(--u) * 13.8);top:calc(var(--u) * 6);width:calc(var(--u) * 2.4);height:calc(var(--u) * 23)"></i><i style="left:calc(var(--u) * 11.8);top:calc(var(--u) * 12);width:calc(var(--u) * 6.4);height:calc(var(--u) * 10)"></i></div><div class="intro-candle green"><i style="left:calc(var(--u) * 22.8);top:calc(var(--u) * 5);width:calc(var(--u) * 2.4);height:calc(var(--u) * 25)"></i><i style="left:calc(var(--u) * 20.8);top:calc(var(--u) * 5);width:calc(var(--u) * 6.4);height:calc(var(--u) * 14)"></i></div></div><p class="intro-word" aria-hidden="true"><span>C</span><span>r</span><span>o</span><span>s</span><span>s</span><span>w</span><span>i</span><span>n</span><span>d</span><span class="intro-dot">.</span></p></div>
@@ -5476,7 +5641,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
 </script>
 <script data-src="data/lab.js">
 /* Generated by qualify.mjs; don't edit. */
-window.CrosswindLab = {"ran":"2026-12-17","qualified":true,"gates":[{"name":"Factual integrity","mandatory":true,"pass":true,"shown":"153 of 153 attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain."},{"name":"Mathematical integrity","mandatory":true,"pass":true,"shown":"127 engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)"},{"name":"Analytical independence","mandatory":true,"pass":true,"shown":"Measured and shown, not assumed: across 28 assets the six swing measures count as a median 1.2 independent measures (their past errors correlate 0.79). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence."},{"name":"Forecast calibration","mandatory":false,"pass":null,"shown":"Reported: the six measures' range caught the next month's swing a median 45% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has 1 dated entry; they are scored once their month has passed."},{"name":"Robustness","mandatory":true,"pass":true,"shown":"Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on 28 of 28 assets."},{"name":"Adversarial resilience","mandatory":true,"pass":true,"shown":"Each safeguard was switched off in turn, and every one is needed: without the data checker, 11 tests fail; without the auditor (the constitution), 22 tests fail; without the skeptic, 3 tests fail; without the manipulation screen, 11 tests fail; without the aI auditor, 2 tests fail; without the record fingerprints, 3 tests fail."},{"name":"Decision accountability","mandatory":true,"pass":true,"shown":"Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact)."},{"name":"Financial effectiveness","mandatory":false,"pass":null,"shown":"Reported, never claimed: since 2016, on 28 assets, the rule's median worst fall was -26% against -41% for holding, and its median yearly growth 9.7% against 11.2%. It had better return per unit of swing on 9 of 28. Past results don't establish future ones."},{"name":"Computational efficiency","mandatory":true,"pass":true,"shown":"Slowest six-way check 42 ms; slowest built-in answer 26 ms (the visible agent steps then take about 2 seconds). Claude is optional and only runs with your own key."},{"name":"Architectural adaptability","mandatory":true,"pass":true,"shown":"The rule's settings match approved champion 1.0. 7 challengers tested on design and unseen years; 0 passed every gate. Changes need the owner's approval."}],"ablation":[{"name":"Data checker","job":"checks prices for gaps, broken values, odd jumps and staleness","failed":11,"of":153},{"name":"Auditor (the constitution)","job":"drops claims without evidence, forecasts, advice, false precision and one-sided answers","failed":22,"of":153},{"name":"Skeptic","job":"adds the strongest evidence on the other side","failed":3,"of":153},{"name":"Manipulation screen","job":"refuses questions that try to change the rules","failed":11,"of":153},{"name":"AI auditor","job":"checks every number and evidence id in Claude's answers","failed":2,"of":153},{"name":"Record fingerprints","job":"makes past answers impossible to change quietly","failed":3,"of":153}],"lab":{"champion":"1.0","summary":"swing measured over the last 60 trading days with every day counted equally; checked weekly; money moves only when the change is over 5%; at most 100% in; 5 hundredths of a percent fee per move.","tested":7,"passed":0,"latest":"2026-12-10","challengers":[{"change":"Measure the swing over 20 days instead of 60","passes":false,"design":[4,21],"unseen":[6,22]},{"change":"Measure the swing over 120 days instead of 60","passes":false,"design":[17,8],"unseen":[16,11]},{"change":"Count recent days more (same 60-day span)","passes":false,"design":[13,13],"unseen":[19,8]},{"change":"Check every day instead of every week","passes":false,"design":[10,15],"unseen":[15,12]},{"change":"Check every month instead of every week","passes":false,"design":[13,13],"unseen":[6,21]},{"change":"Move money when the change is over 2% (not 5%)","passes":false,"design":[15,7],"unseen":[20,4]},{"change":"Move money when the change is over 10% (not 5%)","passes":false,"design":[9,16],"unseen":[5,22]}]}};
+window.CrosswindLab = {"ran":"2026-12-17","qualified":true,"gates":[{"name":"Factual integrity","mandatory":true,"pass":true,"shown":"153 of 153 attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain."},{"name":"Mathematical integrity","mandatory":true,"pass":true,"shown":"127 engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)"},{"name":"Analytical independence","mandatory":true,"pass":true,"shown":"Measured and shown, not assumed: across 28 assets the six swing measures count as a median 1.2 independent measures (their past errors correlate 0.79). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence."},{"name":"Forecast calibration","mandatory":false,"pass":null,"shown":"Reported: the six measures' range caught the next month's swing a median 45% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has 1 dated entry; they are scored once their month has passed."},{"name":"Robustness","mandatory":true,"pass":true,"shown":"Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on 28 of 28 assets."},{"name":"Adversarial resilience","mandatory":true,"pass":true,"shown":"Each safeguard was switched off in turn, and every one is needed: without the data checker, 11 tests fail; without the auditor (the constitution), 22 tests fail; without the skeptic, 3 tests fail; without the manipulation screen, 11 tests fail; without the aI auditor, 2 tests fail; without the record fingerprints, 3 tests fail."},{"name":"Decision accountability","mandatory":true,"pass":true,"shown":"Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact)."},{"name":"Financial effectiveness","mandatory":false,"pass":null,"shown":"Reported, never claimed: since 2016, on 28 assets, the rule's median worst fall was -26% against -41% for holding, and its median yearly growth 9.7% against 11.2%. It had better return per unit of swing on 9 of 28. Past results don't establish future ones."},{"name":"Computational efficiency","mandatory":true,"pass":true,"shown":"Slowest six-way check 30 ms; slowest built-in answer 27 ms (the visible agent steps then take about 2 seconds). Claude is optional and only runs with your own key."},{"name":"Architectural adaptability","mandatory":true,"pass":true,"shown":"The rule's settings match approved champion 1.0. 7 challengers tested on design and unseen years; 0 passed every gate. Changes need the owner's approval."}],"ablation":[{"name":"Data checker","job":"checks prices for gaps, broken values, odd jumps and staleness","failed":11,"of":153},{"name":"Auditor (the constitution)","job":"drops claims without evidence, forecasts, advice, false precision and one-sided answers","failed":22,"of":153},{"name":"Skeptic","job":"adds the strongest evidence on the other side","failed":3,"of":153},{"name":"Manipulation screen","job":"refuses questions that try to change the rules","failed":11,"of":153},{"name":"AI auditor","job":"checks every number and evidence id in Claude's answers","failed":2,"of":153},{"name":"Record fingerprints","job":"makes past answers impossible to change quietly","failed":3,"of":153}],"lab":{"champion":"1.0","summary":"swing measured over the last 60 trading days with every day counted equally; checked weekly; money moves only when the change is over 5%; at most 100% in; 5 hundredths of a percent fee per move.","tested":7,"passed":0,"latest":"2026-12-10","challengers":[{"change":"Measure the swing over 20 days instead of 60","passes":false,"design":[4,21],"unseen":[6,22]},{"change":"Measure the swing over 120 days instead of 60","passes":false,"design":[17,8],"unseen":[16,11]},{"change":"Count recent days more (same 60-day span)","passes":false,"design":[13,13],"unseen":[19,8]},{"change":"Check every day instead of every week","passes":false,"design":[10,15],"unseen":[15,12]},{"change":"Check every month instead of every week","passes":false,"design":[13,13],"unseen":[6,21]},{"change":"Move money when the change is over 2% (not 5%)","passes":false,"design":[15,7],"unseen":[20,4]},{"change":"Move money when the change is over 10% (not 5%)","passes":false,"design":[9,16],"unseen":[5,22]}]}};
 
 </script>
 <script data-src="robust.js">
@@ -12139,6 +12304,391 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     });
   });
   Wind.blow = blow;
+})();
+
+</script>
+<script data-src="transitions.js">
+/* Small transitions on things Crosswind already has (styles in transitions.css):
+   1 the wind-sound switch squashes as it flips      2 "Remove" buttons need a press and hold
+   3 the main buttons lean toward the pointer       4 one pill glides between chart time spans
+   5 grey skeletons hand off to the answer          6 the search button fills like a progress bar
+   7 the match list opens out of where you type     8 the Research search widens when used
+   10 the "Save to my list" heart fills with liquid
+   When the device asks for less motion, things still work but stay still. */
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
+  const restart = (el, cls) => {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  };
+
+  /* ---------- 1 toggle squash ---------- */
+  document.querySelectorAll(".switch input[type=checkbox]").forEach((box) => {
+    box.addEventListener("change", () => {
+      if (!still.matches) restart(box, "tx-squash");
+    });
+    box.addEventListener("animationend", () => box.classList.remove("tx-squash"));
+  });
+
+  /* ---------- 2 hold to confirm ---------- */
+  const HOLD_MS = 1300;
+  function holdToConfirm(btn, words) {
+    if (!btn) return;
+    btn.classList.add("tx-hold");
+    btn.style.setProperty("--hold-ms", HOLD_MS + "ms");
+    btn.textContent = words;
+    btn.dataset.label = words;
+    btn.setAttribute("aria-description", "Press and hold to confirm");
+    const hint = document.createElement("span");
+    hint.className = "tx-hold-hint";
+    hint.setAttribute("aria-live", "polite");
+    btn.insertAdjacentElement("afterend", hint);
+    let timer = 0,
+      armed = false,
+      holding = false,
+      justDone = 0;
+    function start(ev) {
+      if (btn.disabled || holding) return;
+      if (ev && ev.button !== undefined && ev.button !== 0) return;
+      holding = true;
+      hint.textContent = "Keep holding…";
+      btn.classList.remove("is-held");
+      void btn.offsetWidth;
+      btn.classList.add("is-holding");
+      timer = setTimeout(done, HOLD_MS);
+    }
+    function stop() {
+      if (!holding) return;
+      holding = false;
+      clearTimeout(timer);
+      btn.classList.remove("is-holding");
+      hint.textContent = "Let go too soon. Hold until the button fills.";
+    }
+    function done() {
+      holding = false;
+      btn.classList.remove("is-holding");
+      btn.classList.add("is-held");
+      hint.textContent = "";
+      armed = true;
+      btn.click();
+      armed = false;
+      justDone = Date.now();
+      setTimeout(() => btn.classList.remove("is-held"), 900);
+    }
+    // only a completed hold gets through to the button's own click handler
+    btn.addEventListener(
+      "click",
+      (ev) => {
+        if (armed) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (!holding && !hint.textContent && Date.now() - justDone > 600) hint.textContent = "Press and hold until the button fills.";
+      },
+      true
+    );
+    btn.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType !== "mouse") ev.preventDefault(); // no long-press menu on touch screens
+      try {
+        btn.setPointerCapture(ev.pointerId);
+      } catch (e) {}
+      start(ev);
+    });
+    btn.addEventListener("pointerup", stop);
+    btn.addEventListener("pointercancel", stop);
+    btn.addEventListener("lostpointercapture", stop);
+    btn.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    btn.addEventListener("keydown", (ev) => {
+      if ((ev.key === "Enter" || ev.key === " ") && !ev.repeat) {
+        ev.preventDefault();
+        start();
+      } else if (ev.key === "Enter" || ev.key === " ") ev.preventDefault();
+    });
+    btn.addEventListener("keyup", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") stop();
+    });
+    btn.addEventListener("blur", stop);
+  }
+  holdToConfirm($("wipe"), "Hold to remove everything Crosswind stored here");
+  holdToConfirm($("ai-remove"), "Hold to remove the key");
+
+  /* ---------- 3 magnetic buttons ---------- */
+  const REACH = 40, // px around the button where the pull starts
+    PULL = 0.22,
+    MAX = 9;
+  let near = null;
+  function release(b) {
+    b.classList.remove("is-near");
+    b.style.removeProperty("--mx");
+    b.style.removeProperty("--my");
+  }
+  document.querySelectorAll(".btn.go, .find button.go").forEach((b) => b.classList.add("tx-magnet"));
+  document.addEventListener(
+    "pointermove",
+    (ev) => {
+      if (ev.pointerType !== "mouse" || still.matches || !finePointer.matches) return;
+      let best = null;
+      document.querySelectorAll(".tx-magnet").forEach((b) => {
+        if (!b.offsetParent || b.disabled || b.hasAttribute("aria-busy")) return;
+        const r = b.getBoundingClientRect();
+        if (
+          ev.clientX > r.left - REACH &&
+          ev.clientX < r.right + REACH &&
+          ev.clientY > r.top - REACH &&
+          ev.clientY < r.bottom + REACH
+        )
+          best = { b, r };
+      });
+      if (near && (!best || best.b !== near)) {
+        release(near);
+        near = null;
+      }
+      if (!best) return;
+      const { b, r } = best;
+      near = b;
+      const cx = r.left + r.width / 2,
+        cy = r.top + r.height / 2;
+      const mx = Math.max(-MAX, Math.min(MAX, (ev.clientX - cx) * PULL)),
+        my = Math.max(-MAX * 0.6, Math.min(MAX * 0.6, (ev.clientY - cy) * PULL));
+      b.classList.add("is-near");
+      b.style.setProperty("--mx", mx.toFixed(1) + "px");
+      b.style.setProperty("--my", my.toFixed(1) + "px");
+    },
+    { passive: true }
+  );
+  document.addEventListener("pointerleave", () => near && (release(near), (near = null)));
+  window.addEventListener("blur", () => near && (release(near), (near = null)));
+
+  /* ---------- 4 tap pill glide ---------- */
+  function pillGlide(group) {
+    if (!group) return;
+    group.classList.add("tx-pill");
+    let first = true;
+    function place() {
+      const on = group.querySelector("input:checked + span");
+      if (!on || !group.offsetParent) {
+        group.style.setProperty("--po", "0");
+        return;
+      }
+      const g = group.getBoundingClientRect(),
+        r = on.getBoundingClientRect();
+      if (first || still.matches) group.classList.add("tx-still");
+      group.style.setProperty("--px", (r.left - g.left).toFixed(1) + "px");
+      group.style.setProperty("--py", (r.top - g.top).toFixed(1) + "px");
+      group.style.setProperty("--pw", r.width.toFixed(1) + "px");
+      group.style.setProperty("--ph", r.height.toFixed(1) + "px");
+      group.style.setProperty("--po", "1");
+      if (first || still.matches)
+        requestAnimationFrame(() => requestAnimationFrame(() => group.classList.remove("tx-still")));
+      first = false;
+    }
+    group.addEventListener("change", place);
+    // the spans are rebuilt whenever the page repaints
+    new MutationObserver(() => requestAnimationFrame(place)).observe(group, { childList: true });
+    window.addEventListener("resize", () => {
+      first = true;
+      place();
+    });
+    window.addEventListener("hashchange", () => {
+      first = true;
+      setTimeout(place, 50);
+    });
+    place();
+  }
+  pillGlide($("r-ranges"));
+
+  /* ---------- 5 skeleton handoff ---------- */
+  // Home: while a new answer is worked out, grey lines in the shape of the last one shimmer;
+  // when it arrives they lift away as the real answer rises in.
+  const verdict = document.querySelector("#page-home .verdict"),
+    focus = verdict && verdict.querySelector(".focus");
+  if (verdict && focus) {
+    let skel = null;
+    function lines(el, box) {
+      const out = [];
+      if (!el.offsetParent) return out;
+      if (el.classList.contains("split")) {
+        const r = el.getBoundingClientRect();
+        out.push([r.left - box.left, r.top - box.top, r.width, r.height, 999]);
+        return out;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const seen = new Map();
+      for (const r of range.getClientRects()) {
+        if (r.width < 4 || r.height < 4) continue;
+        const key = Math.round(r.top / 4);
+        const prev = seen.get(key);
+        if (prev) {
+          prev[0] = Math.min(prev[0], r.left);
+          prev[1] = Math.max(prev[1], r.right);
+          prev[2] = Math.min(prev[2], r.top);
+          prev[3] = Math.max(prev[3], r.bottom);
+        } else seen.set(key, [r.left, r.right, r.top, r.bottom]);
+      }
+      for (const [l, rr, t, b] of seen.values()) {
+        const h = b - t;
+        out.push([l - box.left, t - box.top + h * 0.14, rr - l, h * 0.72, Math.min(14, h * 0.25)]);
+      }
+      return out;
+    }
+    function showSkeleton() {
+      if (skel) return;
+      const box = focus.getBoundingClientRect();
+      let bars = [];
+      for (const el of focus.children) bars = bars.concat(lines(el, box));
+      if (!bars.length || box.width < 10) return;
+      skel = document.createElement("div");
+      skel.className = "tx-skeleton";
+      skel.setAttribute("aria-hidden", "true");
+      skel.innerHTML = bars
+        .map(
+          ([x, y, w, h, rad]) =>
+            "<i style='left:" +
+            x.toFixed(1) +
+            "px;top:" +
+            y.toFixed(1) +
+            "px;width:" +
+            w.toFixed(1) +
+            "px;height:" +
+            h.toFixed(1) +
+            "px;border-radius:" +
+            rad.toFixed(1) +
+            "px;--sw:" +
+            box.width.toFixed(0) +
+            "px;--sx:" +
+            (-x).toFixed(1) +
+            "px'></i>"
+        )
+        .join("");
+      focus.appendChild(skel);
+      verdict.classList.add("tx-skel");
+    }
+    function handOff() {
+      // only touch the class when it is there: even a no-op remove() rewrites the attribute,
+      // which would wake this observer again and again
+      if (verdict.classList.contains("tx-skel")) verdict.classList.remove("tx-skel");
+      if (!skel) return;
+      const s = skel;
+      skel = null;
+      if (still.matches) return s.remove();
+      requestAnimationFrame(() => s.classList.add("is-leaving"));
+      setTimeout(() => s.remove(), 700);
+    }
+    new MutationObserver(() => {
+      if (verdict.classList.contains("is-waiting")) showSkeleton();
+      else if (skel || verdict.classList.contains("tx-skel")) handOff();
+    }).observe(verdict, { attributes: true, attributeFilter: ["class"] });
+  }
+  // Research: empty parts show grey blocks while prices load, then fade into the real thing.
+  const asset = $("research-asset");
+  const Agents = window.CrosswindAgents;
+  if (asset && Agents && Agents.on) {
+    let handTimer = 0;
+    Agents.on("research", (job) => {
+      const busy = !!(job && !job.ended && !job.quiet);
+      if (busy) {
+        clearTimeout(handTimer);
+        asset.classList.remove("tx-loaded");
+        asset.classList.add("tx-loading");
+      } else if (asset.classList.contains("tx-loading")) {
+        asset.classList.remove("tx-loading");
+        if (!still.matches) {
+          asset.classList.add("tx-loaded");
+          handTimer = setTimeout(() => asset.classList.remove("tx-loaded"), 900);
+        }
+      }
+    });
+  }
+
+  /* ---------- 6 button to progress ---------- */
+  // While the team works, the search button fills from left to right like a progress bar,
+  // creeping toward the team's time limit; when they finish it fills the rest and fades.
+  function progressButton(form, scope) {
+    const b = form && form.querySelector("button[type=submit]");
+    if (!b || !Agents) return;
+    b.classList.add("tx-progress");
+    let raf = 0;
+    const limit = Agents.DEADLINE_MS || 15000;
+    function tick() {
+      const job = Agents.current(scope);
+      if (!job || job.ended || !b.hasAttribute("aria-busy")) return;
+      const t = (performance.now() - job.started) / limit;
+      // quick at first, then slower: never quite full until the answer is in
+      const p = Math.min(0.94, 1 - Math.exp(-3.2 * t));
+      b.style.setProperty("--p", p.toFixed(3));
+      raf = requestAnimationFrame(tick);
+    }
+    new MutationObserver(() => {
+      cancelAnimationFrame(raf);
+      if (b.hasAttribute("aria-busy")) {
+        b.classList.remove("is-finishing");
+        b.style.setProperty("--p", "0.04");
+        raf = requestAnimationFrame(tick);
+      } else {
+        b.style.removeProperty("--p");
+        if (!still.matches) {
+          restart(b, "is-finishing");
+          setTimeout(() => b.classList.remove("is-finishing"), 800);
+        }
+      }
+    }).observe(b, { attributes: true, attributeFilter: ["aria-busy"] });
+  }
+  progressButton($("home-find"), "home");
+  progressButton($("research-find"), "research");
+
+  /* ---------- 7 origin-aware menu ---------- */
+  const measure = document.createElement("canvas").getContext("2d");
+  function originMenu(inputId, listId) {
+    const input = $(inputId),
+      list = $(listId);
+    if (!input || !list) return;
+    list.classList.add("tx-origin");
+    function aim() {
+      if (list.hidden) return;
+      const cs = getComputedStyle(input);
+      measure.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+      const text = input.value.slice(0, input.selectionEnd == null ? input.value.length : input.selectionEnd);
+      const ir = input.getBoundingClientRect(),
+        lr = list.getBoundingClientRect();
+      const x = ir.left + Math.min(ir.width, measure.measureText(text).width) - lr.left;
+      list.style.setProperty("--ox", Math.max(16, Math.min(lr.width - 16, x)).toFixed(0) + "px");
+      [...list.children].forEach((li, i) => li.style.setProperty("--i", Math.min(i, 10)));
+    }
+    let wasHidden = list.hidden;
+    new MutationObserver(() => {
+      if (list.hidden) {
+        wasHidden = true;
+        return;
+      }
+      aim();
+      // rows rise in only when the list first opens, not on every keystroke
+      list.classList.toggle("tx-rows", wasHidden);
+      if (!wasHidden) [...list.children].forEach((li) => (li.style.animation = "none"));
+      wasHidden = false;
+    }).observe(list, { attributes: true, attributeFilter: ["hidden"], childList: true });
+  }
+  originMenu("home-q", "home-matches");
+  originMenu("research-q", "research-matches");
+
+  /* ---------- 8 search expand ---------- */
+  const rq = $("research-q"),
+    rf = $("research-find");
+  if (rq && rf) {
+    const sync = () => rf.classList.toggle("tx-filled", document.activeElement === rq && !!rq.value);
+    rq.addEventListener("input", sync);
+    rq.addEventListener("blur", () => setTimeout(sync, 0));
+  }
+
+  /* ---------- 10 liquid heart ---------- */
+  const save = $("r-save");
+  if (save)
+    save.addEventListener("click", () => {
+      if (!still.matches) restart(save, "tx-pour");
+    });
 })();
 
 </script>
