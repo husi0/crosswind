@@ -600,7 +600,7 @@ body::before {
 /* ---------- small screens ---------- */
 @media (max-width: 860px) {
   .shell, :root[data-side="mini"] .shell { padding-left: 0; }
-  .side, :root[data-side="mini"] .side { width: min(18rem, 86vw); transform: translateX(-102%); }
+  .side, :root[data-side="mini"] .side { width: min(18rem, 80vw); transform: translateX(-102%); }
   .side.open { transform: none; box-shadow: 0 0 60px rgb(0 0 0 / .35); }
   :root[data-side="mini"] .side .label { opacity: 1; pointer-events: auto; }
   :root[data-side="mini"] .side-top { flex-direction: row; align-items: center; }
@@ -890,30 +890,118 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
   .intro-word .intro-dot { animation: intro-appear 400ms ease-out 1.2s forwards; }
 }
 
-/* ===================== Language picker (top right) ===================== */
-.lang { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--rule); border-radius: 999px; background: color-mix(in srgb, var(--mist) 80%, transparent); }
+/* ===================== Language switch (top right) ===================== */
+/* A sliding switch: the dark pill glides under the chosen language; tap a language or drag the pill. */
+.lang {
+  position: relative; display: inline-flex; align-items: center; gap: 0; padding: 3px; isolation: isolate;
+  border: 1px solid var(--rule); border-radius: 999px; background: color-mix(in srgb, var(--mist) 82%, transparent);
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
 .lang button {
-  font: inherit; font-size: .78rem; font-weight: 600; letter-spacing: .04em; line-height: 1; color: var(--ink-2);
-  background: transparent; border: 0; border-radius: 999px; padding: .42rem .62rem; cursor: pointer;
-  transition: background-color 180ms ease, color 180ms ease;
+  position: relative; z-index: 1; min-width: 2.6rem;
+  font: inherit; font-size: .76rem; font-weight: 600; letter-spacing: .06em; line-height: 1; color: var(--ink-2);
+  background: transparent; border: 0; border-radius: 999px; padding: .5rem .7rem; cursor: pointer;
+  transition: color 260ms ease;
 }
 .lang button:hover { color: var(--ink); }
-.lang button[aria-pressed="true"] { background: var(--ink); color: var(--mist); }
-.lang button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.lang-top { position: absolute; top: 1.1rem; right: var(--gutter); z-index: 15; }
+.lang button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* before the script runs (or without it) the chosen language is simply filled in */
+.lang:not(.is-slider) button[aria-pressed="true"] { background: var(--ink); color: var(--mist); }
+.lang .lang-thumb {
+  position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 999px;
+  background: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 4px 12px -4px rgb(0 0 0 / .25);
+  transition: transform 420ms cubic-bezier(.32, 1.3, .5, 1), width 320ms var(--ease-io);
+  will-change: transform;
+}
+.lang.is-slider button.is-on, .lang.is-slider button.is-on:hover { color: var(--mist); }
+.lang.is-slider { cursor: grab; }
+.lang.is-dragging { cursor: grabbing; }
+.lang.is-dragging .lang-thumb { transition: width 200ms ease; transform-origin: center; }
+.lang.is-dragging .lang-thumb { box-shadow: 0 2px 4px rgb(0 0 0 / .14), 0 8px 18px -6px rgb(0 0 0 / .35); }
+.lang.no-anim .lang-thumb, .lang.no-anim button { transition: none; }
+
+/* desktop: the switch sits in its own row, lined up with the right edge of the text */
+.top-row { display: flex; justify-content: flex-end; max-width: 46rem; padding-top: 1.5rem; margin-bottom: -1rem; position: relative; z-index: 15; }
 .lang-bar { display: none; }
+
+/* the page fades out and back in around a change of language */
+:root.lang-leaving #view > :not(.top-row), :root.lang-leaving .topbar .brand { transition: opacity 260ms ease, transform 300ms var(--ease-io), filter 260ms ease; }
+:root.lang-leaving #view > :not(.top-row), :root.lang-leaving .topbar .brand { opacity: 0; transform: translateY(6px); filter: blur(3px); }
+:root.lang-arriving #view > :not(.top-row) { animation: lang-in 620ms var(--ease-out, ease-out) both; }
+:root.lang-arriving .topbar .brand { animation: lang-in 520ms ease-out both; }
+@keyframes lang-in { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* ---------- phone top bar ---------- */
+.burger { position: relative; display: inline-block; width: 18px; height: 14px; flex: none; }
+.burger i {
+  position: absolute; left: 0; right: 0; height: 1.6px; border-radius: 2px; background: currentColor;
+  transition: transform 420ms var(--ease-io), opacity 220ms ease, top 300ms var(--ease-io) 120ms;
+}
+.burger i:nth-child(1) { top: 1px; }
+.burger i:nth-child(2) { top: 6.2px; }
+.burger i:nth-child(3) { top: 11.4px; }
+.menu-btn[aria-expanded="true"] .burger i { transition: top 260ms var(--ease-io), opacity 180ms ease, transform 420ms var(--ease-io) 160ms; }
+.menu-btn[aria-expanded="true"] .burger i:nth-child(1) { top: 6.2px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .burger i:nth-child(2) { opacity: 0; transform: scaleX(.2); }
+.menu-btn[aria-expanded="true"] .burger i:nth-child(3) { top: 6.2px; transform: rotate(-45deg); }
+.menu-word { display: inline-block; transition: opacity 200ms ease; }
+
 @media (max-width: 860px) {
-  .lang-top { display: none; }
-  .lang-bar { display: inline-flex; margin-left: auto; margin-right: .6rem; }
-  .lang-bar button { padding: .4rem .5rem; }
+  .top-row { display: none; }
+  .topbar { min-height: 3.9rem; padding: .65rem var(--gutter); gap: 1rem; border-bottom: 1px solid transparent; transition: border-color 300ms ease, box-shadow 300ms ease; }
+  .topbar.scrolled { border-bottom-color: var(--rule); }
+  body.locked .topbar { z-index: 31; background: transparent; border-bottom-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.locked .shell { z-index: auto; }
+  body.locked .topbar { pointer-events: none; }
+  body.locked .topbar .menu-btn { pointer-events: auto; }
+  body.locked .topbar .brand { opacity: 0; }
+  .top-tools { display: flex; align-items: center; gap: .6rem; margin-left: auto; margin-right: .25rem; }
+  .lang-bar { display: inline-flex; }
+  .lang-bar button { min-width: 2.35rem; padding: .48rem .55rem; }
+  body.locked .lang-bar { opacity: 0; pointer-events: none; }
+  .menu-btn { gap: .55rem; padding: .5rem .95rem .5rem .8rem; min-height: 2.45rem; transition: border-color 200ms ease, background-color 300ms ease, color 300ms ease, transform 160ms var(--ease-out); }
+  .menu-btn:active { transform: scale(.94); }
+  .menu-btn[aria-expanded="true"] { color: var(--on-night); border-color: rgb(255 255 255 / .35); background-color: var(--night); }
+
+  /* the drawer: links drift in one after another */
+  .side .nav a, .side .side-foot > *, .side .who > * { transition: opacity 360ms ease, transform 480ms var(--ease-out, ease-out); }
+  .side:not(.open) .nav a, .side:not(.open) .side-foot > *, .side:not(.open) .who > * { opacity: 0; transform: translateX(-14px); transition-duration: 160ms; transition-delay: 0ms; }
+  .side.open .nav a:nth-child(1) { transition-delay: 140ms; }
+  .side.open .nav a:nth-child(2) { transition-delay: 190ms; }
+  .side.open .nav a:nth-child(3) { transition-delay: 240ms; }
+  .side.open .nav a:nth-child(4) { transition-delay: 290ms; }
+  .side.open .nav a:nth-child(5) { transition-delay: 340ms; }
+  .side.open .side-foot > *, .side.open .who > * { transition-delay: 380ms; }
+  .side.open { transition: transform 520ms cubic-bezier(.22, 1, .36, 1), width 560ms var(--ease-io); }
+  .scrim { animation: fade-in 360ms ease both; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+
+  /* everything fits the screen */
+  .find input { text-overflow: ellipsis; }
+  .btn, .find button { white-space: normal; text-align: left; max-width: 100%; line-height: 1.25; }
 }
-@media (max-width: 440px) {
-  .lang-bar { margin-right: .4rem; }
-  .lang-bar button { font-size: .72rem; padding: .38rem .42rem; }
-  .menu-btn { padding: .5rem .6rem; }
-  .menu-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* wide tables become short stacked cards on phones, each number under its own small label */
+@media (max-width: 600px) {
+  .table-scroll { overflow: visible; }
+  .table-scroll table, .table-scroll tbody, .table-scroll tr { display: block; width: auto; }
+  .table-scroll thead { display: none; }
+  .table-scroll tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 1.25rem; padding: .9rem 0; border-bottom: 1px solid var(--rule); }
+  .table-scroll table.trades tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem 1rem; }
+  .table-scroll tr > * { display: block; border: 0 !important; padding: 0 !important; text-align: left !important; white-space: normal !important; font-size: .95rem; }
+  .table-scroll tr > :first-child { grid-column: 1 / -1; font-weight: 600; }
+  .table-scroll tr > :not(:first-child)::before { content: attr(data-label); display: block; margin-bottom: .1rem; font-size: .78rem; font-weight: 400; color: var(--ink-2); }
 }
-@media print { .lang { display: none !important; } }
+@media (max-width: 420px) {
+  .top-tools { gap: .45rem; margin-right: 0; }
+  .topbar .brand span { font-size: 1.05rem; }
+  .lang-bar button { min-width: 2.1rem; font-size: .7rem; padding: .46rem .45rem; }
+  .menu-btn { padding: .55rem .7rem; }
+  .menu-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lang .lang-thumb, .burger i, .menu-btn, #view > *, .topbar .brand, .side .nav a, .side .side-foot > *, .side .who > * { transition: none !important; }
+  :root.lang-arriving #view > :not(.top-row), :root.lang-arriving .topbar .brand { animation: none; }
+}
+@media print { .lang, .top-row { display: none !important; } }
 
 </style>
 <style>
@@ -1117,15 +1205,15 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 <div class="scrim" id="scrim" hidden></div>
 
 <div class="shell">
-<div class="lang lang-top" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="az" lang="az">AZ</button><button type="button" data-lang="ru" lang="ru">RU</button></div>
 <div class="topbar">
   <a class="brand" href="#/" aria-label="Crosswind, about us"><svg viewBox="15 11 30 33" width="24" height="27" aria-hidden="true"><rect x="20" y="14" width="2.4" height="26" rx="1" fill="#0E6B75"/><rect x="18" y="20" width="6.4" height="13" rx="1" fill="#0E6B75"/><rect x="28.8" y="17" width="2.4" height="23" rx="1" fill="#A8323E"/><rect x="26.8" y="23" width="6.4" height="10" rx="1" fill="#A8323E"/><rect x="37.8" y="16" width="2.4" height="25" rx="1" fill="#1D6B4F"/><rect x="35.8" y="16" width="6.4" height="14" rx="1" fill="#1D6B4F"/></svg><span>Crosswind</span></a>
-  <div class="lang lang-bar" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="az" lang="az">AZ</button><button type="button" data-lang="ru" lang="ru">RU</button></div>
-  <button type="button" class="menu-btn" id="menu-open" aria-controls="side" aria-expanded="false" aria-label="Menu"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg><span>Menu</span></button>
+  <div class="top-tools"><div class="lang lang-bar" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="az" lang="az">AZ</button><button type="button" data-lang="ru" lang="ru">RU</button></div>
+  <button type="button" class="menu-btn" id="menu-open" aria-controls="side" aria-expanded="false" aria-label="Menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-word">Menu</span></button></div>
 </div>
 <p class="limits" id="limits" role="note" hidden></p>
 
 <main id="view" tabindex="-1">
+<div class="top-row"><div class="lang lang-top" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="az" lang="az">AZ</button><button type="button" data-lang="ru" lang="ru">RU</button></div></div>
 
   <!-- ===================== Home: how much to put in ===================== -->
   <section class="page" id="page-home" hidden>
@@ -1688,6 +1776,7 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
   }
 
   // the picker, top right
+  const calm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   function go(to) {
     if (!LANGS[to] || to === lang) return;
     try {
@@ -1699,20 +1788,157 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
     try {
       const u = new URL(location.href);
       u.searchParams.set("lang", to);
+      u.searchParams.set("lx", "1");
       url = u.href;
     } catch (e) {
-      url = "?lang=" + to + location.hash;
+      url = "?lang=" + to + "&lx=1" + location.hash;
     }
     location.replace(url);
   }
-  function picker() {
-    document.querySelectorAll(".lang [data-lang]").forEach((b) => {
-      const on = b.dataset.lang === lang;
-      b.setAttribute("aria-pressed", String(on));
+  /* Arriving from a switch: the page eases in, and the address loses its "lx" mark. */
+  (function arrive() {
+    let u;
+    try {
+      u = new URL(location.href);
+    } catch (e) {
+      return;
+    }
+    if (!u.searchParams.has("lx")) return;
+    u.searchParams.delete("lx");
+    try {
+      history.replaceState(history.state, "", u.href);
+    } catch (e) {
+      /* some preview windows refuse; the mark is harmless */
+    }
+    if (calm()) return;
+    const root = document.documentElement;
+    root.classList.add("lang-arriving");
+    setTimeout(() => root.classList.remove("lang-arriving"), 900);
+  })();
+
+  /* The switch: a pill that slides under the chosen language. Tap a language, or drag the pill
+     (or anywhere on the switch) sideways and let go; the nearest language wins. */
+  function switcher(g) {
+    const btns = [...g.querySelectorAll("[data-lang]")];
+    if (!btns.length) return;
+    const thumb = document.createElement("span");
+    thumb.className = "lang-thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    g.prepend(thumb);
+    g.classList.add("is-slider");
+    let at = Math.max(0, btns.findIndex((b) => b.dataset.lang === lang));
+    let busy = false;
+    const left = (i) => btns[i].offsetLeft;
+    function light(i) {
+      btns.forEach((b, j) => b.classList.toggle("is-on", j === i));
+    }
+    function place(i, x) {
+      const b = btns[i];
+      if (!b.offsetWidth) return;
+      if (!thumb.style.width) {
+        g.classList.add("no-anim");
+        requestAnimationFrame(() => requestAnimationFrame(() => g.classList.remove("no-anim")));
+      }
+      thumb.style.width = b.offsetWidth + "px";
+      thumb.style.transform = "translateX(" + (x != null ? x : left(i)) + "px)";
+      light(i);
+    }
+    function nearest(x) {
+      let best = 0;
+      btns.forEach((b, j) => {
+        if (Math.abs(left(j) - x) < Math.abs(left(best) - x)) best = j;
+      });
+      return best;
+    }
+    function choose(i) {
+      if (busy) return;
+      place(i);
+      const to = btns[i].dataset.lang;
+      if (to === lang) return;
+      busy = true;
+      btns[i].focus({ preventScroll: true });
+      if (calm()) return go(to);
+      setTimeout(() => document.documentElement.classList.add("lang-leaving"), 220);
+      setTimeout(() => go(to), 520);
+    }
+    btns.forEach((b, j) => {
+      b.setAttribute("aria-pressed", String(j === at));
       b.title = LANGS[b.dataset.lang];
-      b.addEventListener("click", () => go(b.dataset.lang));
+      b.addEventListener("click", (ev) => {
+        if (g.dataset.dragged) {
+          ev.preventDefault();
+          return;
+        }
+        choose(j);
+      });
     });
-    document.querySelectorAll(".lang").forEach((g) => g.setAttribute("aria-label", L("Language", "Dil", "Язык")));
+    g.addEventListener("keydown", (ev) => {
+      const k = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
+      if (!k) return;
+      ev.preventDefault();
+      const j = Math.min(btns.length - 1, Math.max(0, at + k));
+      if (j !== at) choose(j);
+    });
+
+    // dragging
+    let start = null;
+    g.addEventListener("pointerdown", (ev) => {
+      if (busy || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+      start = { x: ev.clientX, from: left(at), id: ev.pointerId, moved: false };
+      delete g.dataset.dragged;
+    });
+    g.addEventListener("pointermove", (ev) => {
+      if (!start || ev.pointerId !== start.id) return;
+      const dx = ev.clientX - start.x;
+      if (!start.moved) {
+        if (Math.abs(dx) < 5) return;
+        start.moved = true;
+        g.classList.add("is-dragging");
+        try {
+          g.setPointerCapture(ev.pointerId);
+        } catch (e) {
+          /* fine without it */
+        }
+      }
+      const x = Math.min(left(btns.length - 1), Math.max(left(0), start.from + dx));
+      const n = nearest(x);
+      thumb.style.width = btns[n].offsetWidth + "px";
+      thumb.style.transform = "translateX(" + x + "px)";
+      light(n);
+    });
+    function end(ev) {
+      if (!start || ev.pointerId !== start.id) return;
+      const moved = start.moved;
+      start = null;
+      g.classList.remove("is-dragging");
+      if (!moved) return;
+      g.dataset.dragged = "1";
+      setTimeout(() => delete g.dataset.dragged, 0);
+      const m = /translateX\(([-\d.]+)px\)/.exec(thumb.style.transform);
+      choose(nearest(m ? +m[1] : left(at)));
+    }
+    g.addEventListener("pointerup", end);
+    g.addEventListener("pointercancel", (ev) => {
+      if (!start) return;
+      start = null;
+      g.classList.remove("is-dragging");
+      place(at);
+    });
+
+    // keep the pill under the right word when the switch appears or changes size
+    const fit = () => {
+      if (!busy && !start) place(at);
+    };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(g);
+    window.addEventListener("resize", fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  }
+  function picker() {
+    document.querySelectorAll(".lang").forEach((g) => {
+      switcher(g);
+      g.setAttribute("aria-label", L("Language", "Dil", "Язык"));
+    });
   }
 
   /* i18n-dict.js calls this once the dictionary is filled. */
@@ -1839,7 +2065,7 @@ L.add({
 
   // research
   "Look something up": ["Nəyisə axtarın", "Найти что-нибудь"],
-  "Search any stock, fund or crypto": ["İstənilən səhm, fond və ya kriptonu axtarın", "Найдите любую акцию, фонд или криптовалюту"],
+  "Search any stock, fund or crypto": ["Səhm, fond və ya kripto axtarın", "Найти акцию, фонд или крипто"],
   "Look up": ["Axtar", "Найти"],
   "Price over time": ["Zamanla qiymət", "Цена во времени"],
   "Time span": ["Dövr", "Период"],
@@ -6356,6 +6582,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     sideBtn.setAttribute("aria-label", say);
     sideBtn.title = say;
     menuBtn.setAttribute("aria-expanded", String(phone.matches && side.classList.contains("open")));
+    menuBtn.setAttribute("aria-label", phone.matches && side.classList.contains("open") ? "Close the menu" : "Menu");
   }
   function drawer(open) {
     side.classList.toggle("open", open);
@@ -6378,7 +6605,35 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     paintSide();
     window.dispatchEvent(new Event("resize")); // charts redraw to the new width
   });
-  menuBtn.addEventListener("click", () => drawer(true));
+  // wide tables stack into cards on phones; each cell borrows its column's heading as a label
+  function labelTables(root) {
+    (root || document).querySelectorAll(".table-scroll table").forEach((t) => {
+      const heads = [...t.querySelectorAll("thead th")].map((h) => h.textContent.trim());
+      if (!heads.length) return;
+      t.querySelectorAll("tbody tr").forEach((tr) => {
+        [...tr.children].forEach((cell, i) => {
+          if (heads[i] && cell.getAttribute("data-label") !== heads[i]) cell.setAttribute("data-label", heads[i]);
+        });
+      });
+    });
+  }
+  labelTables();
+  let labelSoon = 0;
+  new MutationObserver(() => {
+    if (labelSoon) return;
+    labelSoon = requestAnimationFrame(() => {
+      labelSoon = 0;
+      labelTables();
+    });
+  }).observe(document.getElementById("view"), { childList: true, subtree: true, characterData: true });
+  // the phone bar gets a hairline once the page scrolls under it
+  const bar = document.querySelector(".topbar");
+  if (bar) {
+    const edge = () => bar.classList.toggle("scrolled", window.scrollY > 4);
+    window.addEventListener("scroll", edge, { passive: true });
+    edge();
+  }
+  menuBtn.addEventListener("click", () => drawer(!side.classList.contains("open")));
   scrim.addEventListener("click", () => drawer(false));
   side.addEventListener("click", (ev) => {
     if (phone.matches && ev.target.closest("a")) drawer(false);
@@ -6716,7 +6971,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
 </script>
 <script data-src="data/lab.js">
 /* Generated by qualify.mjs; don't edit. */
-window.CrosswindLab = {"ran":"2026-12-19","qualified":true,"gates":[{"name":"Factual integrity","mandatory":true,"pass":true,"shown":"153 of 153 attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain."},{"name":"Mathematical integrity","mandatory":true,"pass":true,"shown":"127 engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)"},{"name":"Analytical independence","mandatory":true,"pass":true,"shown":"Measured and shown, not assumed: across 28 assets the six swing measures count as a median 1.2 independent measures (their past errors correlate 0.79). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence."},{"name":"Forecast calibration","mandatory":false,"pass":null,"shown":"Reported: the six measures' range caught the next month's swing a median 45% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has 1 dated entry; they are scored once their month has passed."},{"name":"Robustness","mandatory":true,"pass":true,"shown":"Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on 28 of 28 assets."},{"name":"Adversarial resilience","mandatory":true,"pass":true,"shown":"Each safeguard was switched off in turn, and every one is needed: without the data checker, 11 tests fail; without the auditor (the constitution), 22 tests fail; without the skeptic, 3 tests fail; without the manipulation screen, 11 tests fail; without the aI auditor, 2 tests fail; without the record fingerprints, 3 tests fail."},{"name":"Decision accountability","mandatory":true,"pass":true,"shown":"Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact)."},{"name":"Financial effectiveness","mandatory":false,"pass":null,"shown":"Reported, never claimed: since 2016, on 28 assets, the rule's median worst fall was -26% against -41% for holding, and its median yearly growth 9.7% against 11.2%. It had better return per unit of swing on 9 of 28. Past results don't establish future ones."},{"name":"Computational efficiency","mandatory":true,"pass":true,"shown":"Slowest six-way check 39 ms; slowest built-in answer 34 ms (the visible agent steps then take about 2 seconds). Claude is optional and only runs with your own key."},{"name":"Architectural adaptability","mandatory":true,"pass":true,"shown":"The rule's settings match approved champion 1.0. 7 challengers tested on design and unseen years; 0 passed every gate. Changes need the owner's approval."}],"ablation":[{"name":"Data checker","job":"checks prices for gaps, broken values, odd jumps and staleness","failed":11,"of":153},{"name":"Auditor (the constitution)","job":"drops claims without evidence, forecasts, advice, false precision and one-sided answers","failed":22,"of":153},{"name":"Skeptic","job":"adds the strongest evidence on the other side","failed":3,"of":153},{"name":"Manipulation screen","job":"refuses questions that try to change the rules","failed":11,"of":153},{"name":"AI auditor","job":"checks every number and evidence id in Claude's answers","failed":2,"of":153},{"name":"Record fingerprints","job":"makes past answers impossible to change quietly","failed":3,"of":153}],"lab":{"champion":"1.0","summary":"swing measured over the last 60 trading days with every day counted equally; checked weekly; money moves only when the change is over 5%; at most 100% in; 5 hundredths of a percent fee per move.","tested":7,"passed":0,"latest":"2026-12-10","challengers":[{"change":"Measure the swing over 20 days instead of 60","passes":false,"design":[4,21],"unseen":[6,22]},{"change":"Measure the swing over 120 days instead of 60","passes":false,"design":[17,8],"unseen":[16,11]},{"change":"Count recent days more (same 60-day span)","passes":false,"design":[13,13],"unseen":[19,8]},{"change":"Check every day instead of every week","passes":false,"design":[10,15],"unseen":[15,12]},{"change":"Check every month instead of every week","passes":false,"design":[13,13],"unseen":[6,21]},{"change":"Move money when the change is over 2% (not 5%)","passes":false,"design":[15,7],"unseen":[20,4]},{"change":"Move money when the change is over 10% (not 5%)","passes":false,"design":[9,16],"unseen":[5,22]}]}};
+window.CrosswindLab = {"ran":"2026-12-19","qualified":true,"gates":[{"name":"Factual integrity","mandatory":true,"pass":true,"shown":"153 of 153 attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain."},{"name":"Mathematical integrity","mandatory":true,"pass":true,"shown":"127 engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)"},{"name":"Analytical independence","mandatory":true,"pass":true,"shown":"Measured and shown, not assumed: across 28 assets the six swing measures count as a median 1.2 independent measures (their past errors correlate 0.79). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence."},{"name":"Forecast calibration","mandatory":false,"pass":null,"shown":"Reported: the six measures' range caught the next month's swing a median 45% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has 1 dated entry; they are scored once their month has passed."},{"name":"Robustness","mandatory":true,"pass":true,"shown":"Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on 28 of 28 assets."},{"name":"Adversarial resilience","mandatory":true,"pass":true,"shown":"Each safeguard was switched off in turn, and every one is needed: without the data checker, 11 tests fail; without the auditor (the constitution), 22 tests fail; without the skeptic, 3 tests fail; without the manipulation screen, 11 tests fail; without the aI auditor, 2 tests fail; without the record fingerprints, 3 tests fail."},{"name":"Decision accountability","mandatory":true,"pass":true,"shown":"Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact)."},{"name":"Financial effectiveness","mandatory":false,"pass":null,"shown":"Reported, never claimed: since 2016, on 28 assets, the rule's median worst fall was -26% against -41% for holding, and its median yearly growth 9.7% against 11.2%. It had better return per unit of swing on 9 of 28. Past results don't establish future ones."},{"name":"Computational efficiency","mandatory":true,"pass":true,"shown":"Slowest six-way check 44 ms; slowest built-in answer 36 ms (the visible agent steps then take about 2 seconds). Claude is optional and only runs with your own key."},{"name":"Architectural adaptability","mandatory":true,"pass":true,"shown":"The rule's settings match approved champion 1.0. 7 challengers tested on design and unseen years; 0 passed every gate. Changes need the owner's approval."}],"ablation":[{"name":"Data checker","job":"checks prices for gaps, broken values, odd jumps and staleness","failed":11,"of":153},{"name":"Auditor (the constitution)","job":"drops claims without evidence, forecasts, advice, false precision and one-sided answers","failed":22,"of":153},{"name":"Skeptic","job":"adds the strongest evidence on the other side","failed":3,"of":153},{"name":"Manipulation screen","job":"refuses questions that try to change the rules","failed":11,"of":153},{"name":"AI auditor","job":"checks every number and evidence id in Claude's answers","failed":2,"of":153},{"name":"Record fingerprints","job":"makes past answers impossible to change quietly","failed":3,"of":153}],"lab":{"champion":"1.0","summary":"swing measured over the last 60 trading days with every day counted equally; checked weekly; money moves only when the change is over 5%; at most 100% in; 5 hundredths of a percent fee per move.","tested":7,"passed":0,"latest":"2026-12-10","challengers":[{"change":"Measure the swing over 20 days instead of 60","passes":false,"design":[4,21],"unseen":[6,22]},{"change":"Measure the swing over 120 days instead of 60","passes":false,"design":[17,8],"unseen":[16,11]},{"change":"Count recent days more (same 60-day span)","passes":false,"design":[13,13],"unseen":[19,8]},{"change":"Check every day instead of every week","passes":false,"design":[10,15],"unseen":[15,12]},{"change":"Check every month instead of every week","passes":false,"design":[13,13],"unseen":[6,21]},{"change":"Move money when the change is over 2% (not 5%)","passes":false,"design":[15,7],"unseen":[20,4]},{"change":"Move money when the change is over 10% (not 5%)","passes":false,"design":[9,16],"unseen":[5,22]}]}};
 
 </script>
 <script data-src="robust.js">
