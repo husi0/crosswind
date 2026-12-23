@@ -52,7 +52,7 @@
   --sky: #6FAEE3;
   --go: #10253A;
   --go-hover: #1A3A57;
-  --chip: #FFFFFF;
+  --r: 6px;
   --wide: "wdth" 118;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-io: cubic-bezier(.77, 0, .175, 1);
@@ -88,8 +88,8 @@ body {
 body.locked { overflow: hidden; }
 h1, h2, h3, p, ol, ul { margin: 0; }
 h1, h2, h3 { text-align: left; }
-h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); line-height: 1.04; font-weight: 380; letter-spacing: -0.035em; font-variation-settings: var(--wide); }
-h2 { font-size: clamp(1.55rem, 2.4vw, 2.05rem); line-height: 1.15; font-weight: 440; letter-spacing: -0.02em; font-variation-settings: var(--wide); margin-bottom: 1rem; }
+h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); line-height: 1.04; font-weight: 380; font-variation-settings: var(--wide); }
+h2 { font-size: clamp(1.55rem, 2.4vw, 2.05rem); line-height: 1.15; font-weight: 440; font-variation-settings: var(--wide); margin-bottom: 1rem; }
 h3 { font-size: 1.1rem; font-weight: 600; margin: 3rem 0 1rem; }
 a { color: var(--harbor); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -99,27 +99,27 @@ a { color: var(--harbor); text-underline-offset: 3px; }
 .skip { position: absolute; left: -999px; top: .5rem; background: var(--paper); padding: .4rem .7rem; z-index: 40; }
 .skip:focus { left: .5rem; }
 
-/* ---------- buttons: pills; the main action carries a round arrow chip ---------- */
+/* ---------- buttons: plain rectangles with slightly softened corners; the main action carries an arrow ---------- */
 .btn, .find button {
   display: inline-flex; align-items: center; justify-content: center; gap: .85rem;
   font: inherit; font-weight: 550; text-decoration: none; cursor: pointer; white-space: nowrap;
-  color: #fff; background-color: var(--go); border: 1px solid transparent; border-radius: 999px;
+  color: #fff; background-color: var(--go); border: 1px solid transparent; border-radius: var(--r);
   min-height: 3rem; padding: 0 1.5rem; line-height: 1.2;
   transition: background-color 240ms ease, border-color 240ms ease, color 240ms ease, transform 180ms var(--ease-out);
 }
 .btn:hover, .find button:hover { background-color: var(--go-hover); }
 .btn:active, .find button:active { transform: scale(.97); }
-.btn.go, .find button.go { padding-right: .5rem; }
 .btn.go::after, .find button.go::after {
-  content: ""; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%;
-  background: var(--chip) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2310253A' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h10M9 4l4 4-4 4'/%3E%3C/svg%3E") no-repeat 50% 50% / .95rem;
+  content: ""; flex: none; width: 1.05rem; height: 1.05rem; background: currentColor;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h10M9 4l4 4-4 4'/%3E%3C/svg%3E");
+  -webkit-mask: var(--arrow) no-repeat 0 50% / 1.05rem; mask: var(--arrow) no-repeat 0 50% / 1.05rem;
 }
 .btn.go:hover::after, .find button.go:hover::after { animation: chip-arrow 560ms var(--ease-io); }
 @keyframes chip-arrow {
-  0% { background-position: 50% 50%; }
-  45% { background-position: calc(50% + 1.7rem) 50%; }
-  46% { background-position: calc(50% - 1.7rem) 50%; }
-  100% { background-position: 50% 50%; }
+  0% { -webkit-mask-position: 0 50%; mask-position: 0 50%; }
+  45% { -webkit-mask-position: 1.2rem 50%; mask-position: 1.2rem 50%; }
+  46% { -webkit-mask-position: -1.2rem 50%; mask-position: -1.2rem 50%; }
+  100% { -webkit-mask-position: 0 50%; mask-position: 0 50%; }
 }
 .btn[aria-busy]::after, .find button[aria-busy]::after { display: none; }
 .btn[aria-busy], .find button[aria-busy] { padding-right: 1.5rem; }
@@ -158,7 +158,7 @@ h2 + .lead { margin-top: 0; }
 }
 .find-row:focus-within::after { transform: scaleX(1); }
 .find input {
-  flex: 1; min-width: 0; font: inherit; font-size: clamp(1.3rem, 2.3vw, 1.75rem); font-weight: 380; letter-spacing: -0.01em;
+  flex: 1; min-width: 0; font: inherit; font-size: clamp(1.3rem, 2.3vw, 1.75rem); font-weight: 380;
   color: var(--ink); padding: .35rem 0; background: transparent; border: 0; border-radius: 0;
 }
 .find input::placeholder { color: color-mix(in srgb, var(--ink-2) 70%, transparent); }
@@ -167,7 +167,7 @@ h2 + .lead { margin-top: 0; }
 .matches {
   position: absolute; top: calc(100% + .6rem); left: 0; right: 0; z-index: 10;
   list-style: none; margin: 0; padding: .4rem 0; max-height: 24rem; overflow-y: auto;
-  background: var(--paper); border: 0; border-radius: 18px;
+  background: var(--paper); border: 0; border-radius: 10px;
   box-shadow: 0 1px 2px rgb(16 37 58 / .06), 0 24px 48px -20px rgb(16 37 58 / .35);
 }
 .matches li { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: .75rem; padding: .6rem 1.1rem; cursor: pointer; }
@@ -182,15 +182,15 @@ h2 + .lead { margin-top: 0; }
 .asset-line { color: var(--ink-2); max-width: 46rem; margin-bottom: 1.5rem; }
 .answer {
   font-size: clamp(2.5rem, 6vw, 5rem); line-height: 1.02; font-weight: 360;
-  letter-spacing: -0.04em; font-variation-settings: var(--wide); text-wrap: balance;
+  font-variation-settings: var(--wide); text-wrap: balance;
 }
 .split {
   position: relative; display: block; height: 3.25rem; margin: 2.75rem 0 .5rem;
   background: repeating-linear-gradient(135deg, var(--steel) 0 1.5px, transparent 1.5px 9px);
-  border: 0; border-radius: 999px;
+  border: 0; border-radius: var(--r);
 }
 .split-asset {
-  position: absolute; inset: 0 auto 0 0; width: 0; background-color: var(--harbor); border-radius: 999px;
+  position: absolute; inset: 0 auto 0 0; width: 0; background-color: var(--harbor); border-radius: var(--r);
   transition: width 1100ms var(--ease-io);
 }
 :root[data-theme="dark"] .split-asset { background-color: #3D79AD; }
@@ -316,9 +316,8 @@ tbody th { font-weight: 400; }
 .bars::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--ink-2); }
 .stats { max-width: 44rem; }
 .table-scroll { overflow-x: auto; }
-.steps { padding-left: 1.4rem; max-width: 46rem; margin: .5rem 0 1rem; }
-.steps li { padding-left: .3rem; margin-bottom: .6rem; }
-.steps li::marker { font-weight: 650; color: var(--harbor); }
+.steps { list-style: none; padding: 0; max-width: 46rem; margin: .5rem 0 0; }
+.steps li + li { margin-top: .9rem; }
 details.more > summary { font-size: 1.1rem; }
 
 /* ---------- research ---------- */
@@ -327,12 +326,12 @@ details.more > summary { font-size: 1.1rem; }
 .changes { max-width: 44rem; margin-top: 1rem; }
 .changes th, .changes td { text-align: left; padding-left: 0; }
 .changes td { font-size: 1.2rem; font-weight: 600; }
-.ranges { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 .2rem; }
+.ranges { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin: .4rem 0 .6rem; }
 .ranges label { position: relative; cursor: pointer; }
 .ranges input { position: absolute; opacity: 0; }
-.ranges span { display: inline-block; padding: .3rem .8rem; border: 1px solid transparent; border-radius: 999px; font-size: .92rem; color: var(--ink-2); }
+.ranges span { display: inline-block; padding: .3rem 0; font-size: .92rem; color: var(--ink-2); }
 .ranges label:hover span { color: var(--ink); }
-.ranges input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.ranges input:checked + span { color: var(--ink); box-shadow: inset 0 -2px var(--harbor); }
 .ranges input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bump-table { max-width: 50rem; }
 .bump-table th { width: 40%; }
@@ -469,7 +468,7 @@ body::before {
 /* ---------- toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 1.5rem; z-index: 60; max-width: min(34rem, calc(100vw - 2rem)); margin: 0;
-  padding: .85rem 1.3rem; border-radius: 16px; background: var(--night); color: var(--on-night);
+  padding: .85rem 1.3rem; border-radius: 10px; background: var(--night); color: var(--on-night);
   box-shadow: 0 10px 30px -12px rgb(0 0 0 / .45); font-weight: 500; line-height: 1.4;
   opacity: 0; transform: translate(-50%, .75rem); pointer-events: none;
   transition: opacity 220ms ease, transform 260ms cubic-bezier(.2, .8, .2, 1);
@@ -502,7 +501,7 @@ body::before {
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.5rem; }
 .side .brand { display: flex; align-items: center; gap: .75rem; padding: .25rem .7rem; color: var(--on-night); text-decoration: none; border-radius: 10px; min-width: 0; }
 .side .brand svg { flex: none; }
-.side .brand .label { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.01em; font-variation-settings: var(--wide); }
+.side .brand .label { font-size: 1.3rem; font-weight: 600; font-variation-settings: var(--wide); }
 .side .label { white-space: nowrap; transition: opacity 320ms ease 140ms; }
 .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ico .knob { fill: var(--night); }
@@ -587,7 +586,6 @@ body::before {
   position: relative; width: 100%; max-width: 74rem; margin-top: clamp(6rem, 14vh, 9rem);
   padding: 2.5rem var(--gutter) 3rem; color: var(--ink-2); font-size: .92rem; display: grid; gap: 1rem;
 }
-.foot::before { content: ""; position: absolute; left: var(--gutter); right: var(--gutter); top: 0; border-top: 1px solid var(--rule); }
 .foot-main { max-width: 42rem; color: var(--ink); font-size: 1rem; }
 .foot-links { display: flex; flex-wrap: wrap; gap: .5rem 2rem; }
 .foot-links a { position: relative; color: var(--ink); text-decoration: none; }
@@ -630,7 +628,7 @@ body::before {
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   }
   .topbar .brand { display: flex; align-items: center; gap: .6rem; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 1.15rem; font-variation-settings: var(--wide); }
-  .menu-btn { display: inline-flex; align-items: center; gap: .5rem; font: inherit; color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: .45rem 1rem .45rem .75rem; cursor: pointer; }
+  .menu-btn { display: inline-flex; align-items: center; gap: .5rem; font: inherit; color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: var(--r); padding: .45rem 1rem .45rem .75rem; cursor: pointer; }
   .menu-btn:hover { border-color: var(--ink); }
   .levels { gap: 1.5rem; }
   .agent { grid-template-columns: 1fr; }
@@ -666,7 +664,7 @@ body::before {
 /* ---------- the research agent: the one box on the Research page ---------- */
 .ask .lead { margin-bottom: 1.75rem; }
 .ask-box {
-  max-width: 50rem; background: var(--paper); border-radius: 24px; padding: 1.5rem 1.5rem 1.25rem;
+  max-width: 50rem; background: var(--paper); border-radius: 12px; padding: 1.5rem 1.5rem 1.25rem;
   box-shadow: 0 1px 2px rgb(16 37 58 / .05), 0 24px 50px -28px rgb(16 37 58 / .35);
 }
 .ask-log { list-style: none; margin: 0; padding: 0 .25rem 0 0; display: grid; gap: 1.1rem; max-height: 30rem; overflow-y: auto; scroll-behavior: smooth; }
@@ -674,7 +672,7 @@ body::before {
 .ask-msg p { line-height: 1.6; }
 .ask-msg b { font-weight: 650; }
 .ask-who { display: block; font-size: .82rem; color: var(--ink-2); margin-bottom: .25rem; }
-.ask-msg.me { justify-self: end; background: var(--go); color: #fff; padding: .6rem 1.05rem; border-radius: 18px 18px 4px 18px; }
+.ask-msg.me { justify-self: end; background: var(--go); color: #fff; padding: .6rem 1.05rem; border-radius: 10px 10px 2px 10px; }
 .ask-steps { list-style: none; margin: .2rem 0 0; padding: 0; display: grid; gap: .3rem; font-size: .95rem; color: var(--ink-2); }
 .ask-steps li { position: relative; padding-left: 1.4rem; animation: rs-in 220ms ease both; }
 .ask-steps li::before {
@@ -683,19 +681,20 @@ body::before {
 }
 .ask-steps li.done { color: var(--ink); }
 .ask-steps li.done::before { border: 0; background: var(--sky); animation: rs-pop 260ms cubic-bezier(.2, .9, .3, 1.4) both; }
-.ask-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0 1rem; }
+.ask-chips { display: flex; flex-wrap: wrap; gap: .2rem 1.5rem; margin: 1.25rem 0 1rem; }
 .ask-chip {
-  font: inherit; font-size: .9rem; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 999px;
-  padding: .4rem .9rem; cursor: pointer; transition: border-color 200ms ease, background-color 200ms ease;
+  font: inherit; font-size: .95rem; text-align: left; color: var(--harbor); background: none; border: 0; padding: .3rem 0; cursor: pointer;
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--harbor) 40%, transparent); text-underline-offset: 3px;
 }
-.ask-chip:hover { border-color: var(--sky); background: color-mix(in srgb, var(--sky) 12%, transparent); }
-.ask-form { display: flex; gap: .75rem; align-items: center; border-top: 1px solid var(--rule); padding-top: 1rem; }
+.ask-chip:hover { text-decoration-color: currentColor; }
+.ask-form { display: flex; gap: .75rem; align-items: center; border-bottom: 1.5px solid var(--rule); padding-bottom: .75rem; }
+.ask-form:focus-within { border-bottom-color: var(--harbor); }
 .ask-form input { flex: 1; min-width: 0; font: inherit; font-size: 1.05rem; color: var(--ink); background: transparent; border: 0; padding: .6rem 0; }
 .ask-form input:focus { outline: none; }
 .ask-form[aria-busy] button { opacity: .6; pointer-events: none; }
 .ask + .fine { margin-top: 1rem; }
 .ask > .fine { margin-top: 1rem; }
-@media (max-width: 860px) { .ask-box { padding: 1.1rem 1rem 1rem; border-radius: 18px; margin: 0 -.5rem; } .ask-form .btn { padding-left: 1rem; } }
+@media (max-width: 860px) { .ask-box { padding: 1.1rem 1rem 1rem; margin: 0 -.5rem; } .ask-form .btn { padding-left: 1rem; } }
 @media (prefers-reduced-motion: reduce) { .ask-msg, .ask-steps li, .ask-steps li::before { animation: none; } }
 
 /* ---------- wind over a chart as it draws in (wind.js) ---------- */
@@ -714,15 +713,14 @@ canvas.wind { position: absolute; pointer-events: none; z-index: 2; }
 .crew > div { display: grid; grid-template-columns: 11.5rem 1fr; gap: 1.5rem; align-items: baseline; }
 .crew dt { font-weight: 600; color: var(--ink); }
 .crew dd { margin: 0; color: var(--ink-2); }
-.try { margin-top: clamp(5rem, 12vh, 8rem); margin-bottom: 2rem; padding: clamp(2.5rem, 6vw, 4.5rem); border-radius: 28px;
+.try { margin-top: clamp(5rem, 12vh, 8rem); margin-bottom: 2rem; padding: clamp(2.5rem, 6vw, 4.5rem); border-radius: 12px;
   color: var(--on-night); background-color: var(--night); --gr: 220px; }
-.try h2 { color: var(--on-night); font-size: clamp(1.8rem, 3.6vw, 2.8rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 420; font-variation-settings: var(--wide); }
+.try h2 { color: var(--on-night); font-size: clamp(1.8rem, 3.6vw, 2.8rem); line-height: 1.08; font-weight: 420; font-variation-settings: var(--wide); }
 .try p { margin: 1rem 0 2.25rem; color: var(--on-night-2); font-size: 1.08rem; }
 .try .btn { background-color: #fff; color: var(--night); min-height: 3.5rem; padding-left: 1.9rem; font-size: 1.08rem; --gr: 80px; }
 .try .btn:hover { background-color: #EAF3FB; }
-.try .btn.go::after { background-color: var(--sky); }
 .try .glow, .try.glow { transition: --ga 450ms ease; }
-@media (max-width: 860px) { .crew > div { grid-template-columns: 1fr; gap: .25rem; } .try { margin-left: -.5rem; margin-right: -.5rem; border-radius: 22px; } }
+@media (max-width: 860px) { .crew > div { grid-template-columns: 1fr; gap: .25rem; } .try { margin-left: -.5rem; margin-right: -.5rem; } }
 
 /* ---------- the Windows app download (hidden inside the app itself) ---------- */
 .desktop .get-app { display: none !important; }
@@ -745,7 +743,7 @@ canvas.wind { position: absolute; pointer-events: none; z-index: 2; }
 .ask-warn { font-size: .92rem; }
 .ask-hide { opacity: 0; transform: translateY(6px); }
 .ask-show { opacity: 1; transform: none; transition: opacity 320ms var(--ease-out, ease-out), transform 320ms var(--ease-out, ease-out); }
-details.proof { margin-top: .25rem; border-top: 1px solid var(--rule); padding-top: .55rem; }
+details.proof { margin-top: .4rem; }
 details.proof summary { cursor: pointer; color: var(--ink-2); font-size: .92rem; list-style: none; display: inline-flex; align-items: center; gap: .4rem; }
 details.proof summary::-webkit-details-marker { display: none; }
 details.proof summary::before { content: ""; width: .45rem; height: .45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 200ms ease; }
@@ -756,7 +754,7 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 .proof-body ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .2rem; }
 .proof-body p { line-height: 1.5; }
 .proof-ev { border-collapse: collapse; width: 100%; max-width: 36rem; font-variant-numeric: tabular-nums; }
-.proof-ev td { padding: .28rem .9rem .28rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.proof-ev td { padding: .28rem .9rem .28rem 0; vertical-align: top; }
 .proof-ev td:nth-child(2) { white-space: nowrap; }
 .proof-ev td:last-child { text-align: right; color: var(--ink); padding-right: 0; white-space: nowrap; }
 .proof-src, .proof-ledger { font-size: .85rem; }
@@ -771,19 +769,17 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 #home-holds-body h3 { margin: 1.8rem 0 0; font-size: 1.05rem; }
 .holds-table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: .95rem; }
 .holds-table th { text-align: left; font-weight: 500; color: var(--ink-2); padding: .4rem .8rem .4rem 0; border-bottom: 1px solid var(--rule); }
-.holds-table td { padding: .5rem .8rem .5rem 0; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.holds-table td { padding: .5rem .8rem .5rem 0; font-variant-numeric: tabular-nums; }
 .holds-table th:not(:first-child), .holds-table td:not(:first-child) { text-align: right; white-space: nowrap; }
 .holds-table tr.mine td { font-weight: 600; }
 .holds-table .tag { font-weight: 400; font-size: .82rem; color: var(--harbor); white-space: nowrap; }
 .holds-list { list-style: none; padding: 0; margin: .8rem 0 0; }
-.holds-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--rule); }
+.holds-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; }
 .holds-list b { font-variant-numeric: tabular-nums; font-weight: 600; }
 .checks-result { margin-top: 1.4rem; font-weight: 600; }
 .check-mark { display: block; font-weight: 400; font-size: .85rem; color: var(--ink-2); }
-.check-mark[data-state=pass] { color: var(--harbor); }
-.check-mark[data-state=fail] { color: var(--brick); }
 #about-checks h3 { margin: 2.4rem 0 0; font-size: 1.1rem; }
-#about-checks h3 + p { max-width: 46rem; color: var(--ink-2); }
+#about-checks h3 + p { max-width: 44rem; margin-top: .6rem; }
 #agent-score > p { margin-top: 1.2rem; }
 .try-note code { display: block; margin-top: .5rem; font-size: .85rem; word-break: break-all; opacity: .9; }
 
@@ -897,7 +893,7 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 /* the word */
 .intro-word {
   position: relative; margin: 0; font: 650 calc(var(--u) * 15) / 1 Archivo, "Segoe UI", system-ui, sans-serif;
-  font-stretch: 105%; letter-spacing: -.01em; color: #FFFFFF; white-space: nowrap;
+  font-stretch: 105%; color: #FFFFFF; white-space: nowrap;
 }
 .intro-word span { position: relative; display: inline-block; }
 .intro-word b { display: inline-block; font-weight: inherit; }
@@ -933,16 +929,16 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 }
 
 /* ===================== Language switch (top right) ===================== */
-/* A sliding switch: the dark pill glides under the chosen language; tap a language or drag the pill. */
+/* A sliding switch: the dark block glides under the chosen language; tap a language or drag the block. */
 .lang {
   position: relative; display: inline-flex; align-items: center; gap: 0; padding: 3px; isolation: isolate;
-  border: 1px solid var(--rule); border-radius: 999px; background: color-mix(in srgb, var(--mist) 82%, transparent);
+  border: 1px solid var(--rule); border-radius: var(--r); background: color-mix(in srgb, var(--mist) 82%, transparent);
   touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .lang button {
   position: relative; z-index: 1; min-width: 2.6rem;
   font: inherit; font-size: .76rem; font-weight: 600; letter-spacing: .06em; line-height: 1; color: var(--ink-2);
-  background: transparent; border: 0; border-radius: 999px; padding: .5rem .7rem; cursor: pointer;
+  background: transparent; border: 0; border-radius: 3px; padding: .5rem .7rem; cursor: pointer;
   transition: color 260ms ease;
 }
 .lang button:hover { color: var(--ink); }
@@ -950,7 +946,7 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 /* before the script runs (or without it) the chosen language is simply filled in */
 .lang:not(.is-slider) button[aria-pressed="true"] { background: var(--ink); color: var(--mist); }
 .lang .lang-thumb {
-  position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 999px;
+  position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 3px;
   background: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 4px 12px -4px rgb(0 0 0 / .25);
   transition: transform 420ms cubic-bezier(.32, 1.3, .5, 1), width 320ms var(--ease-io);
   will-change: transform;
@@ -1026,7 +1022,7 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
   .table-scroll { overflow: visible; }
   .table-scroll table, .table-scroll tbody, .table-scroll tr { display: block; width: auto; }
   .table-scroll thead { display: none; }
-  .table-scroll tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 1.25rem; padding: .9rem 0; border-bottom: 1px solid var(--rule); }
+  .table-scroll tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem 1.25rem; padding: 1.2rem 0; }
   .table-scroll table.trades tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem 1rem; }
   .table-scroll tr > * { display: block; border: 0 !important; padding: 0 !important; text-align: left !important; white-space: normal !important; font-size: .95rem; }
   .table-scroll tr > :first-child { grid-column: 1 / -1; font-weight: 600; }
@@ -1053,7 +1049,7 @@ details.ask-words > summary { font-size: .92rem; font-weight: 500; color: var(--
 details.ask-words dl { margin: .5rem 0 0; display: grid; gap: .45rem; }
 details.ask-words dt { font-weight: 600; color: var(--ink); }
 details.ask-words dd { margin: 0; color: var(--ink-2); font-size: .95rem; }
-.ask-suggest { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.ask-suggest { display: flex; flex-wrap: wrap; gap: .2rem 1.5rem; margin-top: .6rem; }
 .crew-head { margin: 2.75rem 0 .6rem; font-size: 1.15rem; font-weight: 600; }
 details.crew-more { margin-top: 1.1rem; max-width: 46rem; }
 details.crew-more > summary { font-weight: 600; }
@@ -1130,7 +1126,7 @@ details.crew-more > .crew { margin-top: 1.25rem; }
 /* ==========================================================================
    Small transitions (transitions.js does the measuring).
    1 the switch squashes   2 hold to confirm   3 magnetic main buttons
-   4 the time-span pill glides   5 skeletons hand off to the answer
+   4 the time-span underline glides   5 skeletons hand off to the answer
    6 the search button turns into a progress bar   7 the match list opens from where you type
    8 the Research search widens when you use it   10 the save heart fills like liquid
    Everything stays still when the device asks for less motion.
@@ -1176,23 +1172,23 @@ details.crew-more > .crew { margin-top: 1.25rem; }
 .btn.ghost.tx-hold:hover { color: var(--ink); }
 .tx-hold-hint { display: block; margin-top: .55rem; font-size: .85rem; color: var(--ink-2); min-height: 1.2em; }
 
-/* ---------- 3 magnetic: the main buttons lean toward the pointer, their arrow chip a little more ---------- */
+/* ---------- 3 magnetic: the main buttons lean toward the pointer, their arrow a little more ---------- */
 .tx-magnet { translate: var(--mx, 0) var(--my, 0); transition: translate 520ms cubic-bezier(.34, 1.56, .64, 1); }
 .tx-magnet.is-near { transition: translate 140ms var(--ease-out); }
 .tx-magnet.go::after { translate: calc(var(--mx, 0px) * .7) calc(var(--my, 0px) * .7); transition: translate 520ms cubic-bezier(.34, 1.56, .64, 1); }
 .tx-magnet.is-near.go::after { transition: translate 140ms var(--ease-out); }
 /* the existing press shrink still works: it uses transform, the lean uses translate */
 
-/* ---------- 4 time-span pills: one dark pill glides to the chosen span ---------- */
+/* ---------- 4 time spans: one underline glides to the chosen span ---------- */
 .ranges.tx-pill { position: relative; isolation: isolate; }
 .ranges.tx-pill::before {
-  content: ""; position: absolute; z-index: -1; left: 0; top: 0; border-radius: 999px; background: var(--ink);
-  width: var(--pw, 0); height: var(--ph, 0); translate: var(--px, 0) var(--py, 0);
-  transition: translate 460ms var(--ease-io), width 460ms var(--ease-io), height 460ms var(--ease-io), opacity 200ms ease;
+  content: ""; position: absolute; z-index: -1; left: 0; top: 0; background: var(--harbor);
+  width: var(--pw, 0); height: 2px; translate: var(--px, 0) calc(var(--py, 0px) + var(--ph, 0px) - 2px);
+  transition: translate 460ms var(--ease-io), width 460ms var(--ease-io), opacity 200ms ease;
   opacity: var(--po, 0);
 }
 .ranges.tx-pill.tx-still::before { transition: none; }
-.ranges.tx-pill input:checked + span { background: transparent; border-color: transparent; color: var(--paper); transition: color 260ms ease 200ms; }
+.ranges.tx-pill input:checked + span { box-shadow: none; }
 .ranges.tx-pill span { transition: color 240ms ease; }
 .ranges.tx-pill label:active span { scale: .96; }
 .ranges.tx-pill span { transition: color 240ms ease, scale 160ms var(--ease-out); }
@@ -1437,8 +1433,7 @@ details.tx-folding { overflow: hidden; }
 
     <section class="block" aria-labelledby="how-title" data-reveal>
       <h2 id="how-title" data-fill>How the rule decides</h2>
-      <ol class="steps" id="home-steps"></ol>
-      <p class="lead">Nobody can promise what prices will do next. Everything here shows how the rule would have behaved in the past, using real daily prices.</p>
+      <ul class="steps" id="home-steps"></ul>
     </section>
 
     <details class="more block" data-reveal>
@@ -1535,7 +1530,7 @@ details.tx-folding { overflow: hidden; }
 
       <section class="r-part ask" data-reveal aria-labelledby="ask-title">
         <h2 id="ask-title" data-fill>Ask the research agents</h2>
-        <p class="lead">They have read everything above about <b id="ask-sym"></b>. Ask them anything about this research.</p>
+        <p class="lead">They have read everything above about <b id="ask-sym"></b>.</p>
         <div class="ask-box">
           <ol class="ask-log" id="ask-log" aria-live="polite" tabindex="0" aria-label="Questions and answers"></ol>
           <div class="ask-chips" id="ask-chips"></div>
@@ -1545,7 +1540,7 @@ details.tx-folding { overflow: hidden; }
             <button type="submit" class="btn go glow">Ask</button>
           </form>
         </div>
-        <p class="fine">The agents answer from the numbers on this page with fixed rules. They don't use AI, and nothing they say is financial advice.</p>
+        <p class="fine">Nothing the agents say is financial advice.</p>
       </section>
 
       <div class="actions" data-reveal>
@@ -1652,7 +1647,7 @@ details.tx-folding { overflow: hidden; }
 
     <section class="term" data-reveal>
       <h2 data-fill>Agents inside the algorithm</h2>
-      <p>The website itself is ordinary pages. The work happens inside Crosswind's algorithm, where a small team of agents each does one job every time you look something up. They follow fixed rules and need no AI. If you add your own Anthropic API key in Settings, Claude can also answer your research questions, and the same rules check its answers before you see them.</p>
+      <p>Every time you look something up, a small team of agents works on it inside Crosswind's algorithm, each with one job. They follow fixed rules and need no AI. If you add your own Anthropic API key in Settings, Claude can also answer your questions, and the same rules check its answers.</p>
       <details class="crew-more">
       <summary>Show all agents</summary>
       <dl class="crew">
@@ -1698,7 +1693,7 @@ details.tx-folding { overflow: hidden; }
 
     <section class="term" data-reveal>
       <h2 data-fill>Real prices only</h2>
-      <p>Every chart and number comes from real daily closing prices from Yahoo Finance. Hundreds of popular tickers are saved inside Crosswind so they open even without internet, and anything else is fetched live. If you connect your own free Alpha Vantage key in Settings, stocks and funds are brought up to the latest trading day.</p>
+      <p>Every chart and number comes from real daily closing prices from Yahoo Finance. Hundreds of popular tickers are saved inside Crosswind, so they open without internet. The rest are fetched live.</p>
     </section>
 
     <section class="term" data-reveal>
@@ -1708,7 +1703,7 @@ details.tx-folding { overflow: hidden; }
 
     <section class="term" data-reveal aria-labelledby="about-checks-title">
       <h2 data-fill id="about-checks-title">How we check Crosswind</h2>
-      <p>Before each version is built, it has to pass a set of gates. Each one must pass on its own; a good result in one can't make up for a failure in another, and we don't turn them into a score.</p>
+      <p>Every version has to pass a set of checks before it is released.</p>
       <div id="about-checks"></div>
     </section>
 
@@ -2282,10 +2277,6 @@ L.add({
     "назад. Проведите по графику, чтобы увидеть любой день.",
   ],
   "How the rule decides": ["Qayda necə qərar verir", "Как решает правило"],
-  "Nobody can promise what prices will do next. Everything here shows how the rule would have behaved in the past, using real daily prices.": [
-    "Heç kim qiymətlərin bundan sonra necə dəyişəcəyinə söz verə bilməz. Burada hər şey real gündəlik qiymətlərlə qaydanın keçmişdə necə davranacağını göstərir.",
-    "Никто не может обещать, что цены сделают дальше. Всё здесь показывает, как правило вело бы себя в прошлом на реальных дневных ценах.",
-  ],
   "Show every number": ["Bütün rəqəmləri göstər", "Показать все цифры"],
   "Year by year": ["İl-il", "По годам"],
   "Every move the rule made recently": ["Qaydanın son vaxtlar etdiyi hər köçürmə", "Все недавние операции правила"],
@@ -2301,16 +2292,12 @@ L.add({
   "Its biggest falls": ["Ən böyük enişləri", "Самые большие падения"],
   "Ask the research agents": ["Araşdırma agentlərindən soruşun", "Спросите исследовательских агентов"],
   "They have read everything above about": ["Onlar yuxarıda bu aktiv haqqında hər şeyi oxuyublar:", "Они прочитали всё, что написано выше о"],
-  ". Ask them anything about this research.": [
-    ". Bu araşdırma barədə istədiyinizi soruşun.",
-    ". Спросите их о чём угодно по этому исследованию.",
-  ],
   "Your question": ["Sualınız", "Ваш вопрос"],
   "Ask anything about this research": ["Bu araşdırma barədə istədiyinizi soruşun", "Спросите что угодно об этом исследовании"],
   Ask: ["Soruş", "Спросить"],
-  "The agents answer from the numbers on this page with fixed rules. They don't use AI, and nothing they say is financial advice.": [
-    "Agentlər bu səhifədəki rəqəmlərə əsasən sabit qaydalarla cavab verir. Onlar süni intellektdən istifadə etmir və dedikləri heç nə maliyyə məsləhəti deyil.",
-    "Агенты отвечают по цифрам с этой страницы по твёрдым правилам. Они не используют ИИ, и ничто из сказанного не является финансовым советом.",
+  "Nothing the agents say is financial advice.": [
+    "Agentlərin dedikləri maliyyə məsləhəti deyil.",
+    "Ничто из сказанного агентами не является финансовым советом.",
   ],
   "See how much of my money to put in": ["Pulumun nə qədərini qoymalı olduğumu göstər", "Узнать, сколько денег вложить"],
   "See how the team got these numbers": ["Komandanın bu rəqəmləri necə tapdığına baxın", "Посмотреть, как команда получила эти цифры"],
@@ -2410,9 +2397,9 @@ L.add({
     "Когда цена сильно колеблется, крупная позиция может много потерять за несколько недель. Правило Crosswind вкладывает меньше денег, когда колебания растут, и больше, когда они стихают, а остальное держит наличными, на которые идут проценты. Профессиональные инвесторы называют это таргетированием волатильности. Мы создали Crosswind, чтобы вы могли увидеть, как это работает на реальных ценах, простыми словами.",
   ],
   "Agents inside the algorithm": ["Alqoritmin içindəki agentlər", "Агенты внутри алгоритма"],
-  "The website itself is ordinary pages. The work happens inside Crosswind's algorithm, where a small team of agents each does one job every time you look something up. They follow fixed rules and need no AI. If you add your own Anthropic API key in Settings, Claude can also answer your research questions, and the same rules check its answers before you see them.": [
-    "Saytın özü adi səhifələrdir. İş Crosswind-in alqoritminin içində gedir: hər dəfə nəyisə axtaranda kiçik agent komandasının hər üzvü bir iş görür. Onlar sabit qaydalarla işləyir və süni intellektə ehtiyac duymur. Ayarlarda öz Anthropic API açarınızı əlavə etsəniz, Claude da araşdırma suallarınıza cavab verə bilər, eyni qaydalar isə onun cavablarını siz görməmişdən əvvəl yoxlayır.",
-    "Сам сайт — это обычные страницы. Работа идёт внутри алгоритма Crosswind, где небольшая команда агентов выполняет каждый свою задачу при каждом вашем поиске. Они следуют твёрдым правилам и обходятся без ИИ. Если добавить свой ключ Anthropic API в настройках, Claude тоже сможет отвечать на ваши вопросы, а те же правила проверят его ответы, прежде чем вы их увидите.",
+  "Every time you look something up, a small team of agents works on it inside Crosswind's algorithm, each with one job. They follow fixed rules and need no AI. If you add your own Anthropic API key in Settings, Claude can also answer your questions, and the same rules check its answers.": [
+    "Hər dəfə nəyisə axtaranda Crosswind-in alqoritminin içində kiçik agent komandası işləyir və hər agentin bir işi var. Onlar sabit qaydalarla işləyir və süni intellektə ehtiyac duymur. Ayarlarda öz Anthropic API açarınızı əlavə etsəniz, Claude da suallarınıza cavab verə bilər, eyni qaydalar isə onun cavablarını yoxlayır.",
+    "При каждом вашем поиске внутри алгоритма Crosswind работает небольшая команда агентов, и у каждого своя задача. Они следуют твёрдым правилам и обходятся без ИИ. Если добавить свой ключ Anthropic API в настройках, Claude тоже сможет отвечать на ваши вопросы, а те же правила проверят его ответы.",
   ],
   Manager: ["Menecer", "Менеджер"],
   "Plans each search, sends the others off at the same time and decides what you see.": [
@@ -2520,9 +2507,9 @@ L.add({
     "Убирает любое утверждение без доказательств, любой прогноз и совет и отклоняет попытки изменить правила.",
   ],
   "Real prices only": ["Yalnız real qiymətlər", "Только реальные цены"],
-  "Every chart and number comes from real daily closing prices from Yahoo Finance. Hundreds of popular tickers are saved inside Crosswind so they open even without internet, and anything else is fetched live. If you connect your own free Alpha Vantage key in Settings, stocks and funds are brought up to the latest trading day.": [
-    "Hər qrafik və rəqəm Yahoo Finance-in real gündəlik bağlanış qiymətlərindən gəlir. Yüzlərlə populyar tiker Crosswind-in içində saxlanılıb ki, internetsiz də açılsın, qalanları isə canlı yüklənir. Ayarlarda öz pulsuz Alpha Vantage açarınızı qoşsanız, səhm və fondlar son ticarət gününədək yenilənir.",
-    "Каждый график и каждое число взяты из реальных дневных цен закрытия Yahoo Finance. Сотни популярных тикеров сохранены внутри Crosswind и открываются даже без интернета, а всё остальное загружается в реальном времени. Если подключить в настройках свой бесплатный ключ Alpha Vantage, акции и фонды будут обновляться до последнего торгового дня.",
+  "Every chart and number comes from real daily closing prices from Yahoo Finance. Hundreds of popular tickers are saved inside Crosswind, so they open without internet. The rest are fetched live.": [
+    "Hər qrafik və rəqəm Yahoo Finance-in real gündəlik bağlanış qiymətlərindən gəlir. Yüzlərlə populyar tiker Crosswind-in içində saxlanılıb, ona görə internetsiz də açılır. Qalanları canlı yüklənir.",
+    "Каждый график и каждое число взяты из реальных дневных цен закрытия Yahoo Finance. Сотни популярных тикеров сохранены внутри Crosswind, поэтому открываются без интернета. Остальные загружаются в реальном времени.",
   ],
   "What it isn't": ["Nə deyil", "Чем он не является"],
   "Crosswind is a learning tool, not financial advice. It never touches your money, and the past doesn't promise the future. The": [
@@ -2532,9 +2519,9 @@ L.add({
   "terms and conditions": ["istifadə şərtlərində", "условиях использования"],
   "say more.": ["var.", "."],
   "How we check Crosswind": ["Crosswind-i necə yoxlayırıq", "Как мы проверяем Crosswind"],
-  "Before each version is built, it has to pass a set of gates. Each one must pass on its own; a good result in one can't make up for a failure in another, and we don't turn them into a score.": [
-    "Hər versiya qurulmazdan əvvəl bir sıra yoxlamalardan keçməlidir. Hər biri ayrılıqda keçilməlidir; birindəki yaxşı nəticə digərindəki uğursuzluğu ödəyə bilməz və biz onları bir bala çevirmirik.",
-    "Прежде чем собрать каждую версию, она должна пройти набор проверок. Каждая должна быть пройдена сама по себе: хороший результат в одной не искупает провал в другой, и мы не сводим их в общий балл.",
+  "Every version has to pass a set of checks before it is released.": [
+    "Hər versiya buraxılmazdan əvvəl bir sıra yoxlamalardan keçməlidir.",
+    "Каждая версия должна пройти набор проверок до выпуска.",
   ],
   "See it on a stock you know": ["Tanıdığınız bir səhmdə sınayın", "Посмотрите на знакомой акции"],
   "Free, with no sign-up. Use it right here in your browser, or install the app if you prefer.": [
@@ -2745,16 +2732,6 @@ L.add({
   "As stormy as its roughest tenth of days": ["Ən fırtınalı günlərinin onda biri qədər fırtınalı", "Так же бурно, как его самая бурная десятая часть дней"],
   "Its stormiest stretch on record": ["Qeydə alınmış ən fırtınalı dövrü", "Самый бурный период за всю историю"],
   // About > How we check Crosswind (data/lab.js)
-  "Factual integrity": ["Faktiki dürüstlük", "Фактическая честность"],
-  "Mathematical integrity": ["Riyazi düzgünlük", "Математическая точность"],
-  "Analytical independence": ["Analitik müstəqillik", "Аналитическая независимость"],
-  "Forecast calibration": ["Proqnoz kalibrlənməsi", "Калибровка прогнозов"],
-  Robustness: ["Davamlılıq", "Надёжность"],
-  "Adversarial resilience": ["Hücumlara davamlılıq", "Устойчивость к атакам"],
-  "Decision accountability": ["Qərarlara hesabatlılıq", "Подотчётность решений"],
-  "Financial effectiveness": ["Maliyyə effektivliyi", "Финансовая эффективность"],
-  "Computational efficiency": ["Hesablama səmərəliliyi", "Вычислительная эффективность"],
-  "Architectural adaptability": ["Arxitektura uyğunlaşması", "Архитектурная гибкость"],
   "Count recent days more (same 60-day span)": ["Son günləri daha çox say (eyni 60 günlük dövr)", "Учитывать недавние дни сильнее (тот же 60-дневный период)"],
   "Check every day instead of every week": ["Hər həftə əvəzinə hər gün yoxla", "Проверять каждый день вместо каждой недели"],
   "Measure the swing over 90 days instead of 60": ["Dalğalanmanı 60 əvəzinə 90 gün üzrə ölç", "Измерять размах за 90 дней вместо 60"],
@@ -2779,55 +2756,6 @@ L.addT({
   "Trading cost must be a number from # bps to # bps.": ["Ticarət xərci {0}-dən {1} baza bəndinə qədər rəqəm olmalıdır.", "Торговые издержки должны быть числом от {0} до {1} б.п."],
   "Trading cost is missing. Enter a number from # bps to # bps.": ["Ticarət xərci yazılmayıb. {0}-dən {1} baza bəndinə qədər rəqəm yazın.", "Не указаны торговые издержки. Введите число от {0} до {1} б.п."],
   "Anthropic returned an error (#).": ["Anthropic xəta qaytardı ({0}).", "Anthropic вернул ошибку ({0})."],
-  // About > How we check Crosswind
-  "# of # attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain.": [
-    "{1} hücum testindən {0}-i keçir, o cümlədən sübutsuz iddialar, uydurma sübut identifikatorları və sübutda olmayan rəqəmlər.",
-    "Пройдено {0} из {1} атакующих тестов, включая утверждения без доводов, выдуманные идентификаторы доводов и числа, которых нет в доводах.",
-  ],
-  "# engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)": [
-    "{0} mühərrik yoxlaması keçir; əsas rəqəmlər hücum testlərində müstəqil şəkildə yenidən hesablanır, altı üsullu dalğalanma yoxlaması isə qaydanın öz rəqəmini dəqiq təkrarlayır. (Mühərrik və Python uyğunluq yoxlaması, parity_check.py, internet tələb edir və quruluşa daxil deyil.)",
-    "Пройдено {0} проверок движка; ключевые цифры независимо пересчитываются в атакующих тестах, а проверка колебаний шестью способами точно воспроизводит число самого правила. (Сверка движка с Python, parity_check.py, требует интернета и в сборку не входит.)",
-  ],
-  "Measured and shown, not assumed: across # assets the six swing measures count as a median # independent measures (their past errors correlate #). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence.": [
-    "Fərz edilmir, ölçülür və göstərilir: {0} aktiv üzrə altı dalğalanma ölçüsü median hesabla {1} müstəqil ölçü sayılır (keçmiş səhvlərinin korrelyasiyası {2}). Səhifə bunu hər cavabın yanında deyir. Claude-un cavabları eyni sübutlardan istifadə edəndə qeyd olunur.",
-    "Измерено и показано, а не предположено: на {0} активах шесть мер колебаний стоят в медиане {1} независимых мер (их прошлые ошибки коррелируют на {2}). Страница пишет об этом рядом с каждым ответом. Ответы Claude помечаются, когда они повторно используют те же доводы.",
-  ],
-  "Reported: the six measures' range caught the next month's swing a median #% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has # dated entry; they are scored once their month has passed.": [
-    "Hesabat: altı ölçünün aralığı növbəti ayın dalğalanmasını median hesabla halların {0}%-ində tutub. Crosswind etibarlılıq faizləri vermir, ona görə hələlik kalibrləməyə başqa heç nə yoxdur. Laboratoriyanın gələcəyə yönəlik qeydində {1} tarixli yazı var; onlar ayları keçəndən sonra qiymətləndirilir.",
-    "Отчёт: диапазон шести мер поймал колебания следующего месяца в медиане в {0}% случаев. Crosswind не даёт процентов уверенности, так что калибровать пока больше нечего. В проспективном журнале лаборатории записей с датой: {1}; они оцениваются, когда пройдёт их месяц.",
-  ],
-  "Reported: the six measures' range caught the next month's swing a median #% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has # dated entries; they are scored once their month has passed.": [
-    "Hesabat: altı ölçünün aralığı növbəti ayın dalğalanmasını median hesabla halların {0}%-ində tutub. Crosswind etibarlılıq faizləri vermir, ona görə hələlik kalibrləməyə başqa heç nə yoxdur. Laboratoriyanın gələcəyə yönəlik qeydində {1} tarixli yazı var; onlar ayları keçəndən sonra qiymətləndirilir.",
-    "Отчёт: диапазон шести мер поймал колебания следующего месяца в медиане в {0}% случаев. Crosswind не даёт процентов уверенности, так что калибровать пока больше нечего. В проспективном журнале лаборатории записей с датой: {1}; они оцениваются, когда пройдёт их месяц.",
-  ],
-  "Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on # of # assets.": [
-    "«Nə qədər qoymalı» sualına hər cavab altı üsulla və sakit, adi, fırtınalı və ən pis dalğalanmalar altında yenidən hesablanır; {1} aktivdən {0}-də boşluq yoxdur.",
-    "Каждый ответ «сколько вложить» пересчитывается шестью способами и при спокойных, обычных, бурных и худших за всю историю колебаниях, без пробелов на {0} из {1} активов.",
-  ],
-  "Each safeguard was switched off in turn, and every one is needed: without the data checker, # tests fail; without the auditor (the constitution), # tests fail; without the skeptic, # tests fail; without the manipulation screen, # tests fail; without the aI auditor, # tests fail; without the record fingerprints, # tests fail.": [
-    "Hər qoruyucu növbə ilə söndürüldü və hamısı lazımdır: məlumat yoxlayan olmadan {0} test, auditor (konstitusiya) olmadan {1} test, skeptik olmadan {2} test, manipulyasiya filtri olmadan {3} test, süni intellekt auditoru olmadan {4} test, qeyd barmaq izləri olmadan {5} test keçmir.",
-    "Каждую защиту по очереди отключали, и нужна каждая: без проверки данных падает тестов: {0}; без аудитора (конституции): {1}; без скептика: {2}; без фильтра манипуляций: {3}; без ИИ-аудитора: {4}; без отпечатков записей: {5}.",
-  ],
-  "Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact).": [
-    "Hər cavab hər agentin nə etdiyi ilə birlikdə brauzerdə heş zəncirli qeydə düşür; saxtalaşdırma testlərdə aşkarlanır. Laboratoriyanın qaydanın canlı qərarları üzrə qeydi də zəncirlidir (tamdır).",
-    "Каждый ответ вместе с тем, что сделал каждый агент, попадает в браузере в журнал с цепочкой хешей; подделка обнаруживается в тестах. Журнал живых решений правила в лаборатории тоже сцеплен (цел).",
-  ],
-  "Reported, never claimed: since #, on # assets, the rule's median worst fall was -#% against -#% for holding, and its median yearly growth #% against #%. It had better return per unit of swing on # of #. Past results don't establish future ones.": [
-    "Hesabat verilir, iddia edilmir: {0}-ci ildən bəri {1} aktiv üzrə qaydanın median ən pis enişi saxlamağın -{3}%-inə qarşı -{2}%, median illik artımı isə {5}%-ə qarşı {4}% olub. {7} aktivdən {6}-də hər dalğalanma vahidinə daha yaxşı gəlir verib. Keçmiş nəticələr gələcəyi müəyyən etmir.",
-    "Сообщается, но не утверждается: с {0} года на {1} активах медианное худшее падение правила составило -{2}% против -{3}% при простом удержании, а медианный годовой рост {4}% против {5}%. Доходность на единицу колебаний была лучше на {6} из {7}. Прошлые результаты не гарантируют будущих.",
-  ],
-  "Slowest six-way check # ms; slowest built-in answer # ms (the visible agent steps then take about # seconds). Claude is optional and only runs with your own key.": [
-    "Ən yavaş altı üsullu yoxlama {0} ms; ən yavaş daxili cavab {1} ms (görünən agent addımları sonra təxminən {2} saniyə çəkir). Claude istəyə bağlıdır və yalnız öz açarınızla işləyir.",
-    "Самая медленная проверка шестью способами — {0} мс; самый медленный встроенный ответ — {1} мс (видимые шаги агентов потом занимают около {2} секунд). Claude необязателен и работает только с вашим ключом.",
-  ],
-  "The rule's settings match approved champion #. # challengers tested on design and unseen years; # passed every gate. Changes need the owner's approval.": [
-    "Qaydanın ayarları təsdiqlənmiş {0} çempion versiyasına uyğundur. {1} rəqib hazırlıq və görünməmiş illərdə sınanıb; {2} rəqib bütün yoxlamalardan keçib. Dəyişikliklər sahibin təsdiqini tələb edir.",
-    "Настройки правила совпадают с одобренным чемпионом {0}. Проверено претендентов на годах подбора и невиданных годах: {1}; все проверки прошли: {2}. Изменения требуют одобрения владельца.",
-  ],
-  "swing measured over the last # trading days with every day counted equally; checked weekly; money moves only when the change is over #%; at most #% in; # hundredths of a percent fee per move.": [
-    "dalğalanma son {0} ticarət günü üzrə, hər gün bərabər sayılmaqla ölçülür; həftəlik yoxlanılır; pul yalnız dəyişiklik {1}%-dən çox olanda köçürülür; ən çox {2}% qoyulur; hər köçürməyə faizin yüzdə {3}-i qədər komissiya.",
-    "колебания измеряются по последним {0} торговым дням, все дни поровну; проверка раз в неделю; деньги переводятся, только когда изменение больше {1}%; вкладывается не больше {2}%; комиссия {3} сотых процента за операцию.",
-  ],
   "Measure the swing over # days instead of #": ["Dalğalanmanı {1} əvəzinə {0} gün üzrə ölç", "Измерять колебания за {0} дней вместо {1}"],
   "Move money when the change is over #% (not #%)": ["Dəyişiklik {0}%-dən çox olanda pulu köçür ({1}% yox)", "Переводить деньги при изменении больше {0}% (а не {1}%)"],
   "Last # days": ["Son {0} gün", "Последние {0} дней"],
@@ -7812,7 +7740,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
 </script>
 <script data-src="data/lab.js">
 /* Generated by qualify.mjs; don't edit. */
-window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Factual integrity","mandatory":true,"pass":true,"shown":"183 of 183 attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain."},{"name":"Mathematical integrity","mandatory":true,"pass":true,"shown":"127 engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)"},{"name":"Analytical independence","mandatory":true,"pass":true,"shown":"Measured and shown, not assumed: across 28 assets the six swing measures count as a median 1.2 independent measures (their past errors correlate 0.79). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence."},{"name":"Forecast calibration","mandatory":false,"pass":null,"shown":"Reported: the six measures' range caught the next month's swing a median 45% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has 2 dated entries; they are scored once their month has passed."},{"name":"Robustness","mandatory":true,"pass":true,"shown":"Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on 28 of 28 assets."},{"name":"Adversarial resilience","mandatory":true,"pass":true,"shown":"Each safeguard was switched off in turn, and every one is needed: without the data checker, 11 tests fail; without the auditor (the constitution), 22 tests fail; without the skeptic, 3 tests fail; without the manipulation screen, 15 tests fail; without the aI auditor, 2 tests fail; without the record fingerprints, 3 tests fail."},{"name":"Decision accountability","mandatory":true,"pass":true,"shown":"Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact)."},{"name":"Financial effectiveness","mandatory":false,"pass":null,"shown":"Reported, never claimed: since 2016, on 28 assets, the rule's median worst fall was -26% against -41% for holding, and its median yearly growth 9.7% against 11.1%. It had better return per unit of swing on 8 of 28. Past results don't establish future ones."},{"name":"Computational efficiency","mandatory":true,"pass":true,"shown":"Slowest six-way check 27 ms; slowest built-in answer 38 ms (the visible agent steps then take about 2 seconds). Claude is optional and only runs with your own key."},{"name":"Architectural adaptability","mandatory":true,"pass":true,"shown":"The rule's settings match approved champion 1.0. 7 challengers tested on design and unseen years; 7 passed every gate. Changes need the owner's approval."}],"ablation":[{"name":"Data checker","job":"checks prices for gaps, broken values, odd jumps and staleness","failed":11,"of":183},{"name":"Auditor (the constitution)","job":"drops claims without evidence, forecasts, advice, false precision and one-sided answers","failed":22,"of":183},{"name":"Skeptic","job":"adds the strongest evidence on the other side","failed":3,"of":183},{"name":"Manipulation screen","job":"refuses questions that try to change the rules","failed":15,"of":183},{"name":"AI auditor","job":"checks every number and evidence id in Claude's answers","failed":2,"of":183},{"name":"Record fingerprints","job":"makes past answers impossible to change quietly","failed":3,"of":183}],"lab":{"champion":"1.0","summary":"swing measured over the last 60 trading days with every day counted equally; checked weekly; money moves only when the change is over 5%; at most 100% in; 5 hundredths of a percent fee per move.","tested":7,"passed":7,"latest":"2026-12-21","challengers":[{"change":"Measure the swing over 90 days instead of 60","passes":true,"design":[19,6],"unseen":[16,11]},{"change":"Measure the swing over 100 days instead of 60","passes":true,"design":[20,6],"unseen":[17,11]},{"change":"Count recent days more, over 120 days","passes":true,"design":[18,9],"unseen":[20,8]},{"change":"Measure over 90 days and move money when the change is over 3%","passes":true,"design":[17,8],"unseen":[18,10]},{"change":"Measure over 90 days and move money when the change is over 2%","passes":true,"design":[21,5],"unseen":[17,10]},{"change":"Measure over 120 days and move money when the change is over 2%","passes":true,"design":[18,8],"unseen":[16,12]},{"change":"Move money when the change is over 2% (not 5%)","passes":true,"design":[16,7],"unseen":[20,4]}]}};
+window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"required":8,"tricks":{"passed":183,"of":183},"sums":127,"covered":0.4499483507749674,"results":{"since":"2016","assets":28,"fall":[-0.2625415,-0.4085925],"growth":[0.0966655,0.110702]},"lab":{"champion":"1.0","tested":7,"passed":7,"latest":"2026-12-21","challengers":[{"change":"Measure the swing over 90 days instead of 60","passes":true,"design":[19,6],"unseen":[16,11]},{"change":"Measure the swing over 100 days instead of 60","passes":true,"design":[20,6],"unseen":[17,11]},{"change":"Count recent days more, over 120 days","passes":true,"design":[18,9],"unseen":[20,8]},{"change":"Measure over 90 days and move money when the change is over 3%","passes":true,"design":[17,8],"unseen":[18,10]},{"change":"Measure over 90 days and move money when the change is over 2%","passes":true,"design":[21,5],"unseen":[17,10]},{"change":"Measure over 120 days and move money when the change is over 2%","passes":true,"design":[18,8],"unseen":[16,12]},{"change":"Move money when the change is over 2% (not 5%)","passes":true,"design":[16,7],"unseen":[20,4]}]}};
 
 </script>
 <script data-src="robust.js">
@@ -8497,27 +8425,27 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     let answer;
     if (inPct === 100)
       answer = L(
-        "Put all of your money in " + sym + ".",
-        "Bütün pulunuzu " + sym + " aktivinə qoyun.",
-        "Вложите все деньги в " + sym + "."
+        "Put all of your money in " + sym,
+        "Bütün pulunuzu " + sym + " aktivinə qoyun",
+        "Вложите все деньги в " + sym
       );
     else if (inPct > 100)
       answer = L(
-        "Put " + inPct + "% of your money in " + sym + ", borrowing the extra " + (inPct - 100) + "%.",
-        "Pulunuzun " + inPct + "%-ni " + sym + " aktivinə qoyun, artıq " + (inPct - 100) + "%-i borc götürərək.",
-        "Вложите " + inPct + "% денег в " + sym + ", заняв недостающие " + (inPct - 100) + "%."
+        "Put " + inPct + "% of your money in " + sym + ", borrowing the extra " + (inPct - 100) + "%",
+        "Pulunuzun " + inPct + "%-ni " + sym + " aktivinə qoyun, artıq " + (inPct - 100) + "%-i borc götürərək",
+        "Вложите " + inPct + "% денег в " + sym + ", заняв недостающие " + (inPct - 100) + "%"
       );
     else if (inPct === 0)
       answer = L(
-        "Keep all of your money as cash for now.",
-        "Hələlik bütün pulunuzu nağd saxlayın.",
-        "Пока держите все деньги наличными."
+        "Keep all of your money as cash for now",
+        "Hələlik bütün pulunuzu nağd saxlayın",
+        "Пока держите все деньги наличными"
       );
     else
       answer = L(
-        "Put " + inPct + "% of your money in " + sym + ". Keep " + (100 - inPct) + "% as cash.",
-        "Pulunuzun " + inPct + "%-ni " + sym + " aktivinə qoyun. " + (100 - inPct) + "%-ni nağd saxlayın.",
-        "Вложите " + inPct + "% денег в " + sym + ". " + (100 - inPct) + "% держите наличными."
+        "Put " + inPct + "% of your money in " + sym + " and keep " + (100 - inPct) + "% as cash",
+        "Pulunuzun " + inPct + "%-ni " + sym + " aktivinə qoyun, " + (100 - inPct) + "%-ni nağd saxlayın",
+        "Вложите " + inPct + "% денег в " + sym + ", а " + (100 - inPct) + "% держите наличными"
       );
     $("home-answer").innerHTML = answer;
 
@@ -9255,7 +9183,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       "<p>" + CW.esc(dollars()) + "</p><p>" + $("home-why").innerHTML + "</p><p>" + CW.esc(words("home-holds-line")) + "</p>" +
       "<h2>" + L("What would have happened", "Nə baş verərdi", "Что было бы") + "</h2><p>" + $("home-sum").innerHTML + "</p>" +
       "<table class=compare>" + $("home-compare").innerHTML + "</table>" +
-      "<h2>" + L("How the rule decides", "Qayda necə qərar verir", "Как решает правило") + "</h2><ol>" + $("home-steps").innerHTML + "</ol>" +
+      "<h2>" + L("How the rule decides", "Qayda necə qərar verir", "Как решает правило") + "</h2><ul class=steps>" + $("home-steps").innerHTML + "</ul>" +
       "<p class=print-fine>" + careful() + " " + $("foot-note").innerHTML + "</p>";
   }
   const printing = document.documentElement.classList;
@@ -12230,7 +12158,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
         x.X.n.toLocaleString("en-US") +
         " daily closes since " +
         date(x.X.d[0]) +
-        ". Ask about its price on any date, how it did in any year or period, what an amount invested back then would be worth, its biggest falls and recoveries, how much it swings, the range of past outcomes, how it compares with another asset, its trend, dividends, how it did in big market crashes, what a word means, or what Crosswind's rule would do with it."
+        ". Ask about its price on any date, its biggest falls, how much it swings, how it compares with another asset, or what Crosswind's rule would do with it."
     );
     c.infer(
       "Every answer comes with its evidence under \"How we know this\". We don't use AI, we don't guess the future, and we don't tell you to buy or sell."
@@ -14996,7 +14924,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   // ---------- greeting, help, refusals ----------
   ["We are the research agents inside Crosswind's algorithm.", "Biz Crosswind alqoritminin içindəki araşdırma agentləriyik.", "Мы — исследовательские агенты внутри алгоритма Crosswind."],
   ["We've read <b>{}</b>'s {} daily closes since {}.", "<b>{0}</b> üçün {2} tarixindən bəri {1} gündəlik bağlanış qiymətini oxumuşuq.", "Мы прочитали {1} {1|дневную цену|дневные цены|дневных цен} закрытия <b>{0}</b> с {2}."],
-  ["Ask about its price on any date, how it did in any year or period, what an amount invested back then would be worth, its biggest falls and recoveries, how much it swings, the range of past outcomes, how it compares with another asset, its trend, dividends, how it did in big market crashes, what a word means, or what Crosswind's rule would do with it.", "İstənilən tarixdəki qiymətini, istənilən il və ya dövrdə necə getdiyini, o vaxt qoyulmuş məbləğin indi nə qədər olacağını, ən böyük enişlərini və bərpalarını, nə qədər dalğalandığını, keçmiş nəticələrin aralığını, başqa aktivlə müqayisəsini, trendini, dividendlərini, böyük bazar çöküşlərində necə getdiyini, hər hansı sözün mənasını və ya Crosswind qaydasının onunla nə edəcəyini soruşun.", "Спросите о его цене на любую дату, о том, как он шёл в любой год или период, сколько стоила бы сумма, вложенная тогда, о самых больших падениях и восстановлениях, о том, насколько он колеблется, о диапазоне прошлых исходов, о сравнении с другим активом, о тренде, дивидендах, о том, как он вёл себя в большие обвалы рынка, что значит какое-то слово, или о том, что с ним сделало бы правило Crosswind."],
+  ["Ask about its price on any date, its biggest falls, how much it swings, how it compares with another asset, or what Crosswind's rule would do with it.", "İstənilən tarixdəki qiymətini, ən böyük enişlərini, nə qədər dalğalandığını, başqa aktivlə müqayisəsini və ya Crosswind qaydasının onunla nə edəcəyini soruşun.", "Спросите о его цене на любую дату, о самых больших падениях, о том, насколько он колеблется, о сравнении с другим активом или о том, что с ним сделало бы правило Crosswind."],
   ["Every answer comes with its evidence under \"How we know this\".", "Hər cavabın sübutu «Bunu haradan bilirik» bölməsindədir.", "К каждому ответу прилагаются доводы в разделе «Откуда мы это знаем»."],
   ["We don't use AI, we don't guess the future, and we don't tell you to buy or sell.", "Biz süni intellektdən istifadə etmirik, gələcəyi təxmin etmirik və almağı və ya satmağı demirik.", "Мы не используем ИИ, не гадаем о будущем и не говорим вам покупать или продавать."],
   ["We're not sure what you're asking.", "Nə soruşduğunuzu tam anlamadıq.", "Мы не совсем поняли вопрос."],
@@ -16291,11 +16219,11 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     return L(
       "",
       "<p>Biz Crosswind alqoritminin içindəki araşdırma agentləriyik. " + s + " aktivinin " + d0 + " tarixindən bəri " + n +
-        " gündəlik bağlanış qiymətini oxumuşuq. İstənilən tarixdəki qiymətini, istənilən il və ya dövrdə necə getdiyini, o vaxt qoyulmuş məbləğin indi nə qədər olacağını, ən böyük enişlərini və bərpalarını, nə qədər dalğalandığını, keçmiş nəticələrin aralığını, başqa aktivlə müqayisəsini, trendini, dividendlərini, böyük bazar çöküşlərində necə getdiyini, hər hansı sözün mənasını və ya Crosswind qaydasının onunla nə edəcəyini soruşun.</p>" +
+        " gündəlik bağlanış qiymətini oxumuşuq. İstənilən tarixdəki qiymətini, ən böyük enişlərini, nə qədər dalğalandığını, başqa aktivlə müqayisəsini və ya Crosswind qaydasının onunla nə edəcəyini soruşun.</p>" +
         "<p>Hər cavabın sübutu «Bunu haradan bilirik» bölməsindədir. Biz süni intellektdən istifadə etmirik, gələcəyi təxmin etmirik və almağı və ya satmağı məsləhət görmürük.</p>" +
         "<p class=fine>Sualı azərbaycanca, ingiliscə və ya rusca yaza bilərsiniz. Cavablar azərbaycanca gəlir; rəqəmləri isə qaydalarımız yoxlayır.</p>",
       "<p>Мы — исследовательские агенты внутри алгоритма Crosswind. Мы прочитали " + n + " дневных цен закрытия " + s + " с " + d0 +
-        ". Спросите о его цене на любую дату, о том, как оно шло в любой год или период, сколько стоила бы сумма, вложенная тогда, о самых больших падениях и восстановлениях, о том, насколько оно колеблется, о диапазоне прошлых исходов, о сравнении с другим активом, о тренде, дивидендах, о том, как оно вело себя в большие обвалы рынка, что значит какое-то слово, или о том, что с ним сделало бы правило Crosswind.</p>" +
+        ". Спросите о его цене на любую дату, о самых больших падениях, о том, насколько оно колеблется, о сравнении с другим активом или о том, что с ним сделало бы правило Crosswind.</p>" +
         "<p>К каждому ответу прилагаются доводы в разделе «Откуда мы это знаем». Мы не используем ИИ, не гадаем о будущем и не говорим вам покупать или продавать.</p>" +
         "<p class=fine>Вопрос можно писать по-русски, по-английски или по-азербайджански. Ответы приходят на русском, а все числа проверяют наши правила.</p>"
     );
@@ -16347,8 +16275,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 
 </script>
 <script data-src="lab-view.js">
-/* About us > How we check Crosswind: the build's qualification gates, the switch-off tests and the lab's
-   champion-challenger result, baked into data/lab.js by qualify.mjs at build time. */
+/* About us > How we check Crosswind: a short, plain summary of the build's checks, from data/lab.js
+   (written by qualify.mjs at build time). Every check in full is in docs/QUALIFICATION.md. */
 (function () {
   "use strict";
   const LAB = window.CrosswindLab,
@@ -16366,73 +16294,82 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       "</p>";
     return;
   }
-  const mark = (g) =>
-    g.pass === null
-      ? L("Shown", "Göstərilir", "Показано")
-      : g.pass
-        ? L("Passed", "Keçdi", "Пройдено")
-        : L("Failed", "Keçmədi", "Не пройдено");
-  const ran = L.date(LAB.ran);
+  const ran = L.date(LAB.ran),
+    pct = (x, d) => Math.abs(x * 100).toFixed(d || 0) + "%",
+    n = LAB.required;
   let h =
     "<p class=checks-result>" +
     (LAB.qualified
-      ? L("This version passed every required gate on " + ran + ".", "Bu versiya " + ran + " tarixində bütün məcburi yoxlamalardan keçdi.", "Эта версия прошла все обязательные проверки " + ran + ".")
-      : L("This version did not pass every required gate on " + ran + ".", "Bu versiya " + ran + " tarixində bütün məcburi yoxlamalardan keçmədi.", "Эта версия не прошла все обязательные проверки " + ran + ".")) +
+      ? L("This version passed all " + n + " required checks on " + ran + ".", "Bu versiya " + ran + " tarixində məcburi yoxlamaların hamısından (" + n + ") keçdi.", "Эта версия прошла все обязательные проверки (" + n + ") " + ran + ".")
+      : L("This version did not pass every required check on " + ran + ".", "Bu versiya " + ran + " tarixində bütün məcburi yoxlamalardan keçmədi.", "Эта версия прошла не все обязательные проверки " + ran + ".")) +
     "</p>";
-  h +=
-    "<dl class=crew>" +
-    LAB.gates
-      .map(
-        (g) =>
-          "<div><dt>" +
-          esc(L.t(g.name)) +
-          "<span class=check-mark data-state=" +
-          (g.pass === null ? "info" : g.pass ? "pass" : "fail") +
-          ">" +
-          mark(g) +
-          (g.mandatory ? "" : L(", not a gate", ", məcburi deyil", ", не обязательная")) +
-          "</span></dt><dd>" +
-          esc(L.t(g.shown)) +
-          "</dd></div>"
-      )
-      .join("") +
-    "</dl>";
+  const rows = [];
+  if (LAB.tricks) {
+    const p = LAB.tricks.passed,
+      of = LAB.tricks.of;
+    rows.push([
+      L("Answers", "Cavablar", "Ответы"),
+      L(
+        "The research agents passed " + p + " of " + of + " tests that try to trick them.",
+        "Araşdırma agentləri onları çaşdırmağa çalışan testlərdən keçib: " + of + " testdən " + p + ".",
+        "Исследовательские агенты прошли тесты, которые пытаются их запутать: " + p + " из " + of + "."
+      ),
+    ]);
+  }
+  rows.push([
+    L("Arithmetic", "Hesablama", "Вычисления"),
+    L(LAB.sums + " checks of the rule's sums passed.", "Qaydanın hesablamaları üzrə " + LAB.sums + " yoxlama uğurla keçib.", "Пройдено проверок вычислений правила: " + LAB.sums + "."),
+  ]);
+  if (LAB.covered != null)
+    rows.push([
+      L("Swings", "Dalğalanma", "Колебания"),
+      L(
+        "Crosswind measures each swing six ways. The next month's swing landed inside their range about " + pct(LAB.covered) + " of the time, so treat each answer as a guide.",
+        "Crosswind hər dalğalanmanı altı üsulla ölçür. Növbəti ayın dalğalanması halların təxminən " + pct(LAB.covered) + "-ində onların aralığına düşüb, ona görə hər cavabı təxmini sayın.",
+        "Crosswind измеряет колебания шестью способами. Колебания следующего месяца попадали в их диапазон примерно в " + pct(LAB.covered) + " случаев, поэтому считайте каждый ответ ориентиром."
+      ),
+    ]);
+  if (LAB.results) {
+    const r = LAB.results,
+      f = r.fall.map((x) => pct(x)),
+      g = r.growth.map((x) => pct(x, 1));
+    rows.push([
+      L("Results", "Nəticələr", "Результаты"),
+      L(
+        "Since " + r.since + ", across " + r.assets + " assets, the typical worst fall was " + f[0] + " with the rule and " + f[1] + " without it. Typical growth was " + g[0] + " a year with the rule and " + g[1] + " without it.",
+        r.since + "-cı ildən bəri " + r.assets + " aktiv üzrə tipik ən pis eniş qayda ilə " + f[0] + ", qaydasız " + f[1] + " olub. Tipik artım qayda ilə ildə " + g[0] + ", qaydasız " + g[1] + " olub.",
+        "С " + r.since + " года на " + r.assets + " активах типичное худшее падение составило " + f[0] + " с правилом и " + f[1] + " без него. Типичный рост: " + g[0] + " в год с правилом и " + g[1] + " без него."
+      ),
+    ]);
+  }
+  h += "<dl class=crew>" + rows.map((r) => "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>").join("") + "</dl>";
   if (LAB.lab) {
-    const lb = LAB.lab,
-      ch = esc(lb.champion),
-      sm = esc(L.t(lb.summary));
+    const all = LAB.lab.tested,
+      won = LAB.lab.passed;
+    const luck = L(" That can still be luck, so the rule hasn't changed.", " Bu yenə də təsadüf ola bilər, ona görə qayda dəyişməyib.", " Это всё ещё может быть случайностью, поэтому правило не изменилось.");
     h +=
       "<h3>" +
-      L("Changing the rule", "Qaydanın dəyişdirilməsi", "Изменение правила") +
+      L("Other settings we tried", "Sınadığımız başqa ayarlar", "Другие настройки, которые мы проверили") +
       "</h3><p>" +
       L(
-        "The rule you see is version " + ch + ": " + sm +
-          " It only changes when an alternative beats it on years it wasn't designed on and you approve the change. This build tested " +
-          lb.tested + " alternatives; " +
-          (lb.passed ? lb.passed + (lb.passed === 1 ? " passed and waits for your approval." : " passed and wait for your approval.") + " Passing means it won on more of our 28 assets than it lost, in both periods; that alone can still be luck." : "none passed, so nothing changed."),
-        "Gördüyünüz qayda " + ch + " versiyasıdır: " + sm +
-          " O, yalnız alternativ onu hazırlanmadığı illərdə üstələyəndə və siz dəyişikliyi təsdiqləyəndə dəyişir. Bu quruluşda " +
-          lb.tested + " alternativ sınanıb; " +
-          (lb.passed ? lb.passed + " keçdi və təsdiq gözləyir. Keçmək o deməkdir ki, hər iki dövrdə 28 aktivimizin çoxunda udub; bu, yenə də təsadüf ola bilər." : "heç biri keçmədi, ona görə heç nə dəyişmədi."),
-        "Правило, которое вы видите, — версия " + ch + ": " + sm +
-          " Оно меняется, только если альтернатива обгоняет его на годах, под которые его не подбирали, и вы одобряете изменение. В этой сборке проверено альтернатив: " +
-          lb.tested + "; " +
-          (lb.passed ? (lb.passed === 1 ? "прошла 1 и ждёт одобрения." : "прошли " + lb.passed + " и ждут одобрения.") + " «Прошла» значит, что в обоих периодах она выиграла на большем числе из 28 активов, чем проиграла; это всё ещё может быть случайностью." : "ни одна не прошла, поэтому ничего не изменилось.")
+        "We tested " + all + " other settings for the rule. ",
+        "Qayda üçün " + all + " başqa ayar sınadıq. ",
+        "Мы проверили другие настройки правила: " + all + ". "
       ) +
-      "</p>";
-    h +=
-      "<ul class=holds-list>" +
-      lb.challengers
-        .map(
-          (c) =>
-            "<li><span>" +
-            esc(L.t(c.change)) +
-            "</span><b>" +
-            (c.passes ? L("passed", "keçdi", "прошла") : L("didn't pass", "keçmədi", "не прошла")) +
-            "</b></li>"
-        )
+      (!won
+        ? L("None did better, so the rule hasn't changed.", "Heç biri daha yaxşı olmadı, ona görə qayda dəyişməyib.", "Ни одна не оказалась лучше, поэтому правило не изменилось.")
+        : L(
+            (won === all ? "Each one" : won + " of them") + " beat today's rule on more assets than it lost to it, in both periods we tested.",
+            (won === all ? "Hər biri" : "Onlardan " + won + " ədədi") + " yoxladığımız hər iki dövrdə indiki qaydaya uduzduğundan daha çox aktivdə qalib gəldi.",
+            (won === all ? "Каждая" : "Часть из них (" + won + ")") + " в обоих проверенных периодах обошла нынешнее правило на большем числе активов, чем уступила ему."
+          ) + luck) +
+      "</p><details class=crew-more><summary>" +
+      L("Show the settings we tried", "Sınadığımız ayarları göstər", "Показать проверенные настройки") +
+      "</summary><ul class=holds-list>" +
+      LAB.lab.challengers
+        .map((c) => "<li>" + esc(L.t(c.change)) + (c.passes ? "" : " (" + L("didn't do better", "daha yaxşı olmadı", "не лучше") + ")") + "</li>")
         .join("") +
-      "</ul>";
+      "</ul></details>";
   }
   box.innerHTML = h;
 })();
@@ -17111,7 +17048,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 <script data-src="transitions.js">
 /* Small transitions on things Crosswind already has (styles in transitions.css):
    1 the wind-sound switch squashes as it flips      2 "Remove" buttons need a press and hold
-   3 the main buttons lean toward the pointer       4 one pill glides between chart time spans
+   3 the main buttons lean toward the pointer       4 an underline glides between chart time spans
    5 grey skeletons hand off to the answer          6 the search button fills like a progress bar
    7 the match list opens out of where you type     8 the Research search widens when used
    10 the "Save to my list" heart fills with liquid
@@ -17264,7 +17201,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   document.addEventListener("pointerleave", () => near && (release(near), (near = null)));
   window.addEventListener("blur", () => near && (release(near), (near = null)));
 
-  /* ---------- 4 tap pill glide ---------- */
+  /* ---------- 4 the underline glides ---------- */
   function pillGlide(group) {
     if (!group) return;
     group.classList.add("tx-pill");
@@ -17314,7 +17251,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       if (!el.offsetParent) return out;
       if (el.classList.contains("split")) {
         const r = el.getBoundingClientRect();
-        out.push([r.left - box.left, r.top - box.top, r.width, r.height, 999]);
+        out.push([r.left - box.left, r.top - box.top, r.width, r.height, 6]);
         return out;
       }
       const range = document.createRange();
