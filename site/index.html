@@ -282,8 +282,8 @@ details.team-box > .lead { margin: .9rem 0 .4rem; color: var(--ink-2); }
 .agent { display: grid; grid-template-columns: 11rem 1fr; column-gap: 1.5rem; }
 .agent-head { display: flex; flex-direction: column; gap: .1rem; grid-row: 1 / span 2; }
 .agent-head b { font-weight: 650; }
-.agent-state { font-size: .88rem; color: var(--hold); }
-.agent.is-working .agent-state { color: var(--ochre); }
+.agent-state { font-size: .88rem; color: var(--ink-2); }
+.agent.is-working .agent-state { color: color-mix(in srgb, var(--ochre) 75%, var(--ink)); }
 .agent.is-done .agent-state { color: var(--harbor); }
 .agent.is-failed .agent-state { color: var(--brick); }
 .agent-job { grid-column: 2; grid-row: 1; margin: 0; color: var(--ink-2); font-size: .95rem; }
@@ -778,7 +778,7 @@ details.proof summary:hover, details.proof summary:focus-visible { color: var(--
 .holds-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--rule); }
 .holds-list b { font-variant-numeric: tabular-nums; font-weight: 600; }
 .checks-result { margin-top: 1.4rem; font-weight: 600; }
-.check-mark { display: block; font-weight: 400; font-size: .85rem; color: var(--hold); }
+.check-mark { display: block; font-weight: 400; font-size: .85rem; color: var(--ink-2); }
 .check-mark[data-state=pass] { color: var(--harbor); }
 .check-mark[data-state=fail] { color: var(--brick); }
 #about-checks h3 { margin: 2.4rem 0 0; font-size: 1.1rem; }
@@ -1105,24 +1105,25 @@ details.crew-more > .crew { margin-top: 1.25rem; }
 }
 
 /* ---------- 2 hold to confirm: a fill sweeps across while held; let go early and it drains ---------- */
-@property --hold { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+/* its own name on purpose: a registered --hold would override the grey --hold in style.css */
+@property --tx-fill { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 .btn.tx-hold {
-  --hold: 0%;
+  --tx-fill: 0%;
   position: relative; overflow: hidden; isolation: isolate; -webkit-user-select: none; user-select: none; touch-action: manipulation;
-  transition: --hold 340ms var(--ease-out), border-color 240ms ease;
+  transition: --tx-fill 340ms var(--ease-out), border-color 240ms ease;
 }
 /* the fill, and a white copy of the words on top of it, both cut at the same point */
 .btn.tx-hold::before, .btn.tx-hold::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  clip-path: inset(0 calc(100% - var(--hold)) 0 0);
+  clip-path: inset(0 calc(100% - var(--tx-fill)) 0 0);
 }
 .btn.tx-hold::before { z-index: -1; background: var(--brick); }
 .btn.tx-hold::after {
   content: attr(data-label); display: flex; align-items: center; justify-content: center;
   padding: inherit; color: #fff; white-space: nowrap;
 }
-.btn.tx-hold.is-holding { --hold: 100%; transition: --hold var(--hold-ms, 1300ms) linear, border-color 240ms ease; border-color: var(--brick); }
-.btn.tx-hold.is-held { --hold: 100%; transition: none; animation: tx-held 420ms var(--ease-out); }
+.btn.tx-hold.is-holding { --tx-fill: 100%; transition: --tx-fill var(--hold-ms, 1300ms) linear, border-color 240ms ease; border-color: var(--brick); }
+.btn.tx-hold.is-held { --tx-fill: 100%; transition: none; animation: tx-held 420ms var(--ease-out); }
 @keyframes tx-held { 40% { transform: scale(1.04); } }
 .btn.tx-hold:active { transform: none; }
 .btn.tx-hold:hover { background-color: transparent; color: var(--brick); border-color: var(--brick); }
@@ -1284,7 +1285,7 @@ details.tx-folding { overflow: hidden; }
 <div class="scrim" id="scrim" hidden></div>
 
 <div class="shell">
-<div class="topbar">
+<div class="topbar" role="banner">
   <a class="brand" href="#/" aria-label="Crosswind, about us"><svg viewBox="15 11 30 33" width="24" height="27" aria-hidden="true"><rect x="20" y="14" width="2.4" height="26" rx="1" fill="#0E6B75"/><rect x="18" y="20" width="6.4" height="13" rx="1" fill="#0E6B75"/><rect x="28.8" y="17" width="2.4" height="23" rx="1" fill="#A8323E"/><rect x="26.8" y="23" width="6.4" height="10" rx="1" fill="#A8323E"/><rect x="37.8" y="16" width="2.4" height="25" rx="1" fill="#1D6B4F"/><rect x="35.8" y="16" width="6.4" height="14" rx="1" fill="#1D6B4F"/></svg><span>Crosswind</span></a>
   <div class="top-tools"><div class="lang lang-bar" role="group" aria-label="Language"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="az" lang="az">AZ</button><button type="button" data-lang="ru" lang="ru">RU</button></div>
   <button type="button" class="menu-btn" id="menu-open" aria-controls="side" aria-expanded="false" aria-label="Menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span><span class="menu-word">Menu</span></button></div>
@@ -1455,7 +1456,7 @@ details.tx-folding { overflow: hidden; }
         <h2 id="ask-title" data-fill>Ask the research agents</h2>
         <p class="lead">They have read everything above about <b id="ask-sym"></b>. Ask them anything about this research.</p>
         <div class="ask-box">
-          <ol class="ask-log" id="ask-log" aria-live="polite"></ol>
+          <ol class="ask-log" id="ask-log" aria-live="polite" tabindex="0" aria-label="Questions and answers"></ol>
           <div class="ask-chips" id="ask-chips"></div>
           <form class="ask-form" id="ask-form" autocomplete="off">
             <label class="visually-hidden" for="ask-q">Your question</label>
@@ -2114,6 +2115,7 @@ L.add({
   "Reading prices": ["Qiymətlər oxunur", "Читаем цены"],
   "If you have": ["Sizdə", "Если у вас"],
   "Amount of money in dollars": ["Pulun məbləği, dollarla", "Сумма денег в долларах"],
+  "Questions and answers": ["Suallar və cavablar", "Вопросы и ответы"],
   "Does this answer hold up?": ["Bu cavab etibarlıdırmı?", "Насколько надёжен этот ответ?"],
   "See how the team worked this out": ["Komandanın bunu necə hesabladığına baxın", "Посмотреть, как команда это рассчитала"],
   "Seven helpers, each with one job, got this answer. They follow fixed rules and don't use AI.": [
@@ -2766,6 +2768,11 @@ L.start();
   }
 
   function logTicks(min, max) {
+    // a narrow range (a calm bond fund) has room for few round powers: space the labels evenly instead
+    if (max / min < 3) {
+      const even = linearTicks(min, max, 5);
+      if (even.length >= 2) return even;
+    }
     const out = [];
     const lo = Math.floor(Math.log10(min)),
       hi = Math.ceil(Math.log10(max));
@@ -2791,7 +2798,11 @@ L.start();
         if (dates[i].slice(0, 4) !== dates[i - 1].slice(0, 4) && y % every === 0) ticks.push([i, String(y)]);
       }
     } else {
-      const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const names = L(
+        "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
+        "yan fev mar apr may iyn iyl avq sen okt noy dek",
+        "янв фев мар апр май июн июл авг сен окт ноя дек"
+      ).split(" ");
       const every = years > 1.2 ? 3 : years > 0.6 ? 2 : 1;
       for (let i = 1; i < n; i++) {
         if (dates[i].slice(5, 7) !== dates[i - 1].slice(5, 7)) {
@@ -2901,7 +2912,12 @@ L.start();
     root.setAttribute("role", "group");
     root.setAttribute(
       "aria-label",
-      spec.label || "Charts. Use the left and right arrow keys to move through dates."
+      spec.label ||
+        L(
+          "Charts. Use the left and right arrow keys to move through dates.",
+          "Qrafiklər. Tarixlər arasında hərəkət etmək üçün sol və sağ ox düymələrindən istifadə edin.",
+          "Графики. Перемещайтесь по датам стрелками влево и вправо."
+        )
     );
     const n = spec.dates.length;
 
@@ -4802,6 +4818,19 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     return out.slice(0, RESULT_LIMIT);
   }
 
+  /* Yahoo rounds some tiny prices so hard (Shiba Inu to 0.000003) that one step is several percent of
+     the price. Swings measured on such a series are rounding, not trading. */
+  function tooCoarse(h) {
+    var last = h.close.slice(-250),
+      seen = Array.from(new Set(last)).sort(function (a, b) {
+        return a - b;
+      }),
+      step = Infinity;
+    if (seen.length > 25 || last.length < 60) return false;
+    for (var i = 1; i < seen.length; i++) step = Math.min(step, seen[i] - seen[i - 1]);
+    return seen.length < 2 || step / last[last.length - 1] > 0.02;
+  }
+
   window.CrosswindData = {
     saved: saved,
     savedOn: PACK ? PACK.saved : null,
@@ -4810,6 +4839,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     search: search,
     searchOffline: searchOffline,
     describe: describe,
+    tooCoarse: tooCoarse,
     get directorySize() {
       return directorySize();
     },
@@ -6172,7 +6202,14 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     try {
       const raw = localStorage.getItem(KEY);
       const data = raw ? JSON.parse(raw) : null;
-      if (data && typeof data === "object" && data.users) return data;
+      if (data && typeof data === "object" && data.users) {
+        const g = data.guest && typeof data.guest === "object" ? data.guest : {};
+        data.guest = {
+          prefs: g.prefs && typeof g.prefs === "object" ? g.prefs : {},
+          list: Array.isArray(g.list) ? g.list : [],
+        };
+        return data;
+      }
     } catch (e) {
       /* storage blocked or damaged: start fresh */
     }
@@ -6549,18 +6586,29 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
   CW.fall = (v, d = 0) => (v == null ? "n/a" : Math.abs(v * 100).toFixed(d) + "%");
   CW.money = (v, cur) => {
     if (v == null || !isFinite(v)) return "n/a";
-    const digits = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4;
+    const a = Math.abs(v);
+    // very small prices (some coins) keep three meaningful digits instead of showing as zero
+    const digits = a >= 1000 ? 0 : a >= 1 || a === 0 ? 2 : 4;
+    const most = a > 0 && a < 0.01 ? Math.min(12, 2 - Math.floor(Math.log10(a))) : digits;
     try {
       return new Intl.NumberFormat("en-US", {
         style: "currency",
         currency: cur || "USD",
         minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
+        maximumFractionDigits: Math.max(digits, most),
       }).format(v);
     } catch (e) {
-      return v.toFixed(digits) + " " + (cur || "");
+      return v.toFixed(Math.max(digits, most)) + " " + (cur || "");
     }
   };
+  // an amount of money (not a price): whole dollars from 1,000 up, cents below
+  CW.cash = (v) =>
+    v.toLocaleString("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2,
+      maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2,
+    });
   CW.date = (iso) => L.date(iso);
   CW.time = (iso) => L.time(iso);
   CW.color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -6852,6 +6900,8 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     side.classList.toggle("open", open);
     scrim.hidden = !open;
     document.body.classList.toggle("locked", open);
+    // while the drawer is open, Tab stays in the menu instead of moving to the page behind it
+    for (const el of [$("view"), document.querySelector("footer.foot"), toTop]) el.inert = open;
     paintSide();
     if (open) side.querySelector(".nav a").focus();
     else if (phone.matches) menuBtn.focus({ preventScroll: true });
@@ -6988,9 +7038,27 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     }
   };
 
+  // which asset the page is on, where the Research list was scrolled to, and whether a link was just clicked
+  let shownArg = "",
+    listY = 0,
+    clicked = false;
+  document.addEventListener("click", (ev) => {
+    if (ev.target.closest && ev.target.closest("a[href^='#']")) {
+      clicked = true;
+      setTimeout(() => (clicked = false), 300);
+    }
+  }, true);
+  window.addEventListener("scroll", () => {
+    if (CW.active === "research" && !shownArg && !CW.route().arg) listY = window.scrollY;
+  }, { passive: true });
+  document.querySelector(".skip").addEventListener("click", (ev) => {
+    ev.preventDefault(); // "#view" is a place on this page, not one of its addresses
+    $("view").focus();
+  });
+
   function render() {
     const r = CW.route();
-    const name = CW.pages[r.page] ? r.page : "about";
+    const name = Object.prototype.hasOwnProperty.call(CW.pages, r.page) ? r.page : "about";
     if (CW.active && CW.active !== name && CW.pages[CW.active].hide) CW.pages[CW.active].hide();
     for (const key of Object.keys(CW.pages)) {
       const el = $("page-" + key);
@@ -7000,11 +7068,14 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
       if (a.dataset.nav === name) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
-    const changed = CW.active !== name;
+    const changed = CW.active !== name,
+      back = name === "research" && !r.arg && !clicked && !!shownArg;
+    const moved = changed || (name === "research" && r.arg !== shownArg);
     CW.active = name;
     CW.pages[name].show(r);
-    if (changed) {
-      window.scrollTo(0, 0);
+    shownArg = name === "research" ? r.arg : "";
+    if (moved) {
+      window.scrollTo(0, back ? listY : 0); // going back to the list returns to the same place in it
       $("view").focus({ preventScroll: true });
     }
   }
@@ -7177,7 +7248,10 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
           () =>
             Data.search(q).then((res) => {
               if (mine === seq && input.value.trim() === q) {
+                // a longer list must not move the row the arrow keys are on
+                const on = active >= 0 ? items[active].symbol : null;
                 items = res;
+                active = on ? items.findIndex((r) => r.symbol === on) : -1;
                 paint();
               }
             }),
@@ -7495,9 +7569,12 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
       last = day(h.dates[h.dates.length - 1]),
       st = Live.state(sym);
     let line;
+    const fetched = h.source && h.source.via !== "saved" && !h.source.spliced; // not in the file at all
     if (!Live.key()) {
       line =
-        T("Prices up to " + last + ", built into Crosswind.", "Qiymətlər " + last + " tarixinədək, Crosswind-in içində saxlanılıb.", "Цены по " + last + ", встроены в Crosswind.") +
+        (fetched
+          ? T("Prices up to " + last + ", fetched from the internet just now.", "Qiymətlər " + last + " tarixinədək, indicə internetdən alınıb.", "Цены по " + last + ", только что получены из интернета.")
+          : T("Prices up to " + last + ", built into Crosswind.", "Qiymətlər " + last + " tarixinədək, Crosswind-in içində saxlanılıb.", "Цены по " + last + ", встроены в Crosswind.")) +
         ' <button type="button" class="live-open" aria-expanded="false" aria-controls="live-panel">' +
         T("Connect live market data", "Canlı bazar məlumatlarını qoşun", "Подключить живые рыночные данные") +
         "</button>";
@@ -7636,7 +7713,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
 </script>
 <script data-src="data/lab.js">
 /* Generated by qualify.mjs; don't edit. */
-window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Factual integrity","mandatory":true,"pass":true,"shown":"183 of 183 attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain."},{"name":"Mathematical integrity","mandatory":true,"pass":true,"shown":"127 engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)"},{"name":"Analytical independence","mandatory":true,"pass":true,"shown":"Measured and shown, not assumed: across 28 assets the six swing measures count as a median 1.2 independent measures (their past errors correlate 0.79). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence."},{"name":"Forecast calibration","mandatory":false,"pass":null,"shown":"Reported: the six measures' range caught the next month's swing a median 45% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has 1 dated entry; they are scored once their month has passed."},{"name":"Robustness","mandatory":true,"pass":true,"shown":"Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on 28 of 28 assets."},{"name":"Adversarial resilience","mandatory":true,"pass":true,"shown":"Each safeguard was switched off in turn, and every one is needed: without the data checker, 11 tests fail; without the auditor (the constitution), 22 tests fail; without the skeptic, 3 tests fail; without the manipulation screen, 15 tests fail; without the aI auditor, 2 tests fail; without the record fingerprints, 3 tests fail."},{"name":"Decision accountability","mandatory":true,"pass":true,"shown":"Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact)."},{"name":"Financial effectiveness","mandatory":false,"pass":null,"shown":"Reported, never claimed: since 2016, on 28 assets, the rule's median worst fall was -26% against -41% for holding, and its median yearly growth 9.7% against 11.2%. It had better return per unit of swing on 9 of 28. Past results don't establish future ones."},{"name":"Computational efficiency","mandatory":true,"pass":true,"shown":"Slowest six-way check 37 ms; slowest built-in answer 41 ms (the visible agent steps then take about 2 seconds). Claude is optional and only runs with your own key."},{"name":"Architectural adaptability","mandatory":true,"pass":true,"shown":"The rule's settings match approved champion 1.0. 7 challengers tested on design and unseen years; 7 passed every gate. Changes need the owner's approval."}],"ablation":[{"name":"Data checker","job":"checks prices for gaps, broken values, odd jumps and staleness","failed":11,"of":183},{"name":"Auditor (the constitution)","job":"drops claims without evidence, forecasts, advice, false precision and one-sided answers","failed":22,"of":183},{"name":"Skeptic","job":"adds the strongest evidence on the other side","failed":3,"of":183},{"name":"Manipulation screen","job":"refuses questions that try to change the rules","failed":15,"of":183},{"name":"AI auditor","job":"checks every number and evidence id in Claude's answers","failed":2,"of":183},{"name":"Record fingerprints","job":"makes past answers impossible to change quietly","failed":3,"of":183}],"lab":{"champion":"1.0","summary":"swing measured over the last 60 trading days with every day counted equally; checked weekly; money moves only when the change is over 5%; at most 100% in; 5 hundredths of a percent fee per move.","tested":7,"passed":7,"latest":"2026-12-10","challengers":[{"change":"Measure the swing over 90 days instead of 60","passes":true,"design":[19,8],"unseen":[16,11]},{"change":"Measure the swing over 100 days instead of 60","passes":true,"design":[20,5],"unseen":[17,11]},{"change":"Count recent days more, over 120 days","passes":true,"design":[18,9],"unseen":[20,8]},{"change":"Measure over 90 days and move money when the change is over 3%","passes":true,"design":[19,6],"unseen":[18,10]},{"change":"Measure over 90 days and move money when the change is over 2%","passes":true,"design":[20,6],"unseen":[17,10]},{"change":"Measure over 120 days and move money when the change is over 2%","passes":true,"design":[19,8],"unseen":[16,12]},{"change":"Move money when the change is over 2% (not 5%)","passes":true,"design":[15,7],"unseen":[20,4]}]}};
+window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Factual integrity","mandatory":true,"pass":true,"shown":"183 of 183 attack tests pass, including claims without evidence, made-up evidence ids and numbers the evidence doesn't contain."},{"name":"Mathematical integrity","mandatory":true,"pass":true,"shown":"127 engine checks pass; key figures are recomputed independently in the attack tests and the six-way swing check reproduces the rule's own number exactly. (The engine-vs-Python parity check, parity_check.py, needs the internet and isn't part of the build.)"},{"name":"Analytical independence","mandatory":true,"pass":true,"shown":"Measured and shown, not assumed: across 28 assets the six swing measures count as a median 1.2 independent measures (their past errors correlate 0.79). The page says so next to every answer. Claude's answers are labelled when they reuse the same evidence."},{"name":"Forecast calibration","mandatory":false,"pass":null,"shown":"Reported: the six measures' range caught the next month's swing a median 45% of the time. Crosswind gives no confidence percentages, so there is nothing else to calibrate yet. The lab's prospective record has 1 dated entry; they are scored once their month has passed."},{"name":"Robustness","mandatory":true,"pass":true,"shown":"Every answer of how much to put in is re-worked six ways and under calm, typical, stormy and worst-ever swings, with no gaps on 28 of 28 assets."},{"name":"Adversarial resilience","mandatory":true,"pass":true,"shown":"Each safeguard was switched off in turn, and every one is needed: without the data checker, 11 tests fail; without the auditor (the constitution), 22 tests fail; without the skeptic, 3 tests fail; without the manipulation screen, 15 tests fail; without the aI auditor, 2 tests fail; without the record fingerprints, 3 tests fail."},{"name":"Decision accountability","mandatory":true,"pass":true,"shown":"Every answer goes into a hash-chained record in the browser with what each agent did; tampering is detected in tests. The lab's record of the rule's live decisions is chained too (intact)."},{"name":"Financial effectiveness","mandatory":false,"pass":null,"shown":"Reported, never claimed: since 2016, on 28 assets, the rule's median worst fall was -26% against -41% for holding, and its median yearly growth 9.7% against 11.2%. It had better return per unit of swing on 9 of 28. Past results don't establish future ones."},{"name":"Computational efficiency","mandatory":true,"pass":true,"shown":"Slowest six-way check 42 ms; slowest built-in answer 72 ms (the visible agent steps then take about 2 seconds). Claude is optional and only runs with your own key."},{"name":"Architectural adaptability","mandatory":true,"pass":true,"shown":"The rule's settings match approved champion 1.0. 7 challengers tested on design and unseen years; 7 passed every gate. Changes need the owner's approval."}],"ablation":[{"name":"Data checker","job":"checks prices for gaps, broken values, odd jumps and staleness","failed":11,"of":183},{"name":"Auditor (the constitution)","job":"drops claims without evidence, forecasts, advice, false precision and one-sided answers","failed":22,"of":183},{"name":"Skeptic","job":"adds the strongest evidence on the other side","failed":3,"of":183},{"name":"Manipulation screen","job":"refuses questions that try to change the rules","failed":15,"of":183},{"name":"AI auditor","job":"checks every number and evidence id in Claude's answers","failed":2,"of":183},{"name":"Record fingerprints","job":"makes past answers impossible to change quietly","failed":3,"of":183}],"lab":{"champion":"1.0","summary":"swing measured over the last 60 trading days with every day counted equally; checked weekly; money moves only when the change is over 5%; at most 100% in; 5 hundredths of a percent fee per move.","tested":7,"passed":7,"latest":"2026-12-10","challengers":[{"change":"Measure the swing over 90 days instead of 60","passes":true,"design":[19,8],"unseen":[16,11]},{"change":"Measure the swing over 100 days instead of 60","passes":true,"design":[20,5],"unseen":[17,11]},{"change":"Count recent days more, over 120 days","passes":true,"design":[18,9],"unseen":[20,8]},{"change":"Measure over 90 days and move money when the change is over 3%","passes":true,"design":[19,6],"unseen":[18,10]},{"change":"Measure over 90 days and move money when the change is over 2%","passes":true,"design":[20,6],"unseen":[17,10]},{"change":"Measure over 120 days and move money when the change is over 2%","passes":true,"design":[19,8],"unseen":[16,12]},{"change":"Move money when the change is over 2% (not 5%)","passes":true,"design":[15,7],"unseen":[20,4]}]}};
 
 </script>
 <script data-src="robust.js">
@@ -8090,7 +8167,8 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     chart = null,
     symbol = null,
     loadSeq = 0,
-    firstBar = true;
+    firstBar = true,
+    fellBack = false;
   const Agents = window.CrosswindAgents;
   const search = CW.searchBox("home-find", "home-q", "home-matches", (q) => open(q, true));
   const form = $("rule");
@@ -8102,11 +8180,29 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   }
   function fromQuery(q) {
     const d = defaults(),
-      out = {};
-    for (const k in d) out[k] = q.get(k) || d[k];
+      out = {},
+      base = Object.assign({}, RULE, { target: CW.DEFAULTS.level, years: CW.DEFAULTS.years });
+    const works = (k, v) => {
+      if (k === "s") return !!String(v).trim();
+      if (k === "amount") return isFinite(+v) && +v >= 0;
+      return !Engine.validate(paramsFrom(Object.assign({}, base, { [k]: v })));
+    };
+    // an address or a saved setting can hold a value the rule can't use: fall back to one that works
+    for (const k in d)
+      out[k] = [q.get(k), d[k]].find((v) => v != null && v !== "" && works(k, v)) || Object.assign({ s: "SPY", amount: CW.DEFAULTS.amount }, base)[k];
     out.s = out.s.toUpperCase();
     return out;
   }
+  const paramsFrom = (s) => ({
+    target: +s.target / 100,
+    window: +s.window,
+    estimator: s.estimator,
+    max: +s.max / 100,
+    band: +s.band / 100,
+    rebalance: s.rebalance,
+    cost_bps: +s.cost,
+    years: s.years,
+  });
   function state() {
     const s = { s: symbol, years: $("years").value, amount: $("amount").value };
     for (const k of ["target", "window", "estimator", "max", "band", "rebalance", "cost"])
@@ -8141,9 +8237,9 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
 
   // prices
   /* searched = the person asked for it (Check, Enter, a pick, Ask again): show the research as it happens. */
-  function open(sym, searched) {
+  function open(sym, searched, keepNote) {
     const seq = ++loadSeq;
-    $("home-notice").hidden = true;
+    if (!keepNote) $("home-notice").hidden = true;
     const known = window.CrosswindData.describe(sym);
     const quiet = !searched && !!window.CrosswindData.get(known ? known.symbol : sym);
     const focus = document.querySelector("#page-home .focus"),
@@ -8153,10 +8249,18 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       sym,
       (h) => {
         if (seq !== loadSeq) return;
+        const before = prices;
         prices = h;
         symbol = h.meta.symbol;
-        $("home-notice").hidden = true;
-        compute(true);
+        if (!keepNote) $("home-notice").hidden = true;
+        const problem = compute(true);
+        if (problem) {
+          // nothing to show for this one: say why at the top and go back to an asset that works
+          verdict.classList.remove("is-waiting");
+          prices = before;
+          stay(CW.esc(problem));
+          return;
+        }
         if (!quiet && verdict.classList.contains("is-waiting")) {
           verdict.classList.remove("is-waiting");
           focus.classList.remove("reveal");
@@ -8167,24 +8271,52 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       (err, s) => {
         verdict.classList.remove("is-waiting");
         if (seq !== loadSeq) return;
-        note(
+        stay(
           L("We couldn't get prices for ", "Qiymətləri ala bilmədik: ", "Не удалось получить цены ") +
             CW.esc(s) +
             ". " +
-            CW.esc(L.t(err.message)) +
-            (result
-              ? L(" You're still looking at ", " Hələ də baxdığınız: ", " Вы всё ещё смотрите на ") + CW.esc(result.asset.symbol) + "."
-              : ""),
-          true
+            CW.esc(L.t(err.message))
         );
-        if (!prices) open("SPY");
-        else {
-          symbol = prices.meta.symbol;
-          search.set(symbol);
-        }
       },
       { scope: "home", fresh: !!searched, quiet: quiet }
     );
+  }
+  // an asset that can't be shown: keep the one on the page, or start with SPY when there is none yet
+  function stay(why) {
+    note(
+      why +
+        (prices && result
+          ? L(" You're still looking at ", " Hələ də baxdığınız: ", " Вы всё ещё смотрите на ") + CW.esc(result.asset.symbol) + "."
+          : L(" Here is SPY instead.", " Onun əvəzinə SPY göstərilir.", " Вместо него показан SPY.")),
+      true
+    );
+    if (prices) {
+      symbol = prices.meta.symbol;
+      search.set(symbol);
+      remember();
+    } else if (!fellBack) {
+      fellBack = true;
+      open("SPY", false, true);
+    }
+  }
+  // why the rule can't run on these prices, in plain words (null when it can)
+  function cannotRun(h, p) {
+    const sym = h.meta.symbol,
+      n = h.dates.length,
+      need = p.window + 60;
+    if (n < need)
+      return L(
+        sym + " hasn't been trading long enough: it has " + n + " days of prices, and the rule needs at least " + need + ".",
+        sym + " hələ kifayət qədər ticarət olunmayıb: " + n + " günlük qiyməti var, qaydaya isə ən azı " + need + " lazımdır.",
+        "У " + sym + " слишком короткая история: дней с ценами — " + n + ", а правилу нужно не меньше " + need + "."
+      );
+    if (window.CrosswindData.tooCoarse(h))
+      return L(
+        "Yahoo Finance rounds " + sym + "'s tiny price so much that its swings can't be measured, so there is no answer for it.",
+        "Yahoo Finance " + sym + " aktivinin çox kiçik qiymətini o qədər yuvarlaqlaşdırır ki, dalğalanmasını ölçmək olmur, ona görə cavab yoxdur.",
+        "Yahoo Finance так сильно округляет крошечную цену " + sym + ", что её колебания нельзя измерить, поэтому ответа нет."
+      );
+    return null;
   }
   function note(html, bad) {
     const n = $("home-notice");
@@ -8197,20 +8329,13 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   function compute(newAsset) {
     if (!prices) return;
     const s = state();
-    const params = {
-      target: +s.target / 100,
-      window: +s.window,
-      estimator: s.estimator,
-      max: +s.max / 100,
-      band: +s.band / 100,
-      rebalance: s.rebalance,
-      cost_bps: +s.cost,
-      years: s.years,
-    };
+    const params = paramsFrom(s);
     const box = $("rule-error");
     try {
       const problem = Engine.validate(params);
       if (problem) throw new Error(problem);
+      const why = newAsset && cannotRun(prices, params);
+      if (why) return why;
       result = Engine.run(prices, params);
     } catch (err) {
       box.textContent =
@@ -8221,7 +8346,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
           " На странице остаются ваши последние рабочие цифры."
         );
       box.hidden = false;
-      return;
+      return newAsset ? L.t(err.message) : null;
     }
     box.hidden = true;
     remember();
@@ -8336,7 +8461,13 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       ) +
       chose +
       " ";
-    if (t.capped)
+    if (t.capped && t.vol > p.target)
+      why += L(
+        "That would mean " + Math.round((p.target / t.vol) * 100) + "%, but the most you allow is " + Math.round(p.max * 100) + "%, so it puts in " + Math.round(p.max * 100) + "%.",
+        "Bu, " + Math.round((p.target / t.vol) * 100) + "% demək olardı, amma icazə verdiyiniz ən çox pay " + Math.round(p.max * 100) + "%-dir, ona görə o qədər qoyur.",
+        "Это означало бы " + Math.round((p.target / t.vol) * 100) + "%, но вы разрешили не больше " + Math.round(p.max * 100) + "%, поэтому вкладывается столько."
+      );
+    else if (t.capped)
       why += L(
         sym + " has been calmer than that, so the rule puts in the most you allow: " + Math.round(p.max * 100) + "%.",
         sym + " bundan sakit olub, ona görə qayda icazə verdiyiniz ən çox payı qoyur: " + Math.round(p.max * 100) + "%.",
@@ -8526,7 +8657,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       inv = Math.round(inv);
       cash = Math.round(amt) - inv;
     }
-    const m = (v) => (amt >= 100 ? CW.money(Math.round(v)).replace(/\.00$/, "") : CW.money(v));
+    const m = (v) => (amt >= 100 ? CW.cash(Math.round(v)).replace(/\.00$/, "") : CW.cash(v));
     const S = (v) => "<strong>" + m(v) + "</strong>";
     $("home-dollars-out").innerHTML =
       w > 1
@@ -8535,7 +8666,13 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
             " varsa, " + S(inv - amt) + " borc götürüb " + sym + " aktivinə " + S(inv) + " qoyun.",
             ", вложите " + S(inv) + " в " + sym + ", заняв " + S(inv - amt) + "."
           )
-        : L(
+: Math.round(w * 100) === 100
+          ? L(
+              ", put all of it in " + sym + ".",
+              " varsa, hamısını " + sym + " aktivinə qoyun.",
+              ", вложите всё в " + sym + "."
+            )
+          : L(
             ", put " + S(inv) + " in " + sym + " and keep " + S(cash) + " as cash.",
             " varsa, " + sym + " aktivinə " + S(inv) + " qoyun, " + S(cash) + " nağd saxlayın.",
             ", вложите " + S(inv) + " в " + sym + ", а " + S(cash) + " держите наличными."
@@ -8602,7 +8739,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       last = i == null;
     if (last) i = s.dates.length - 1;
     $("home-readout").innerHTML =
-      (last ? L("Today, ", "Bu gün, ", "Сегодня, ") : "") +
+      (last ? L("Latest close, ", "Son bağlanış, ", "Последнее закрытие, ") : "") +
       "<b>" +
       CW.date(s.dates[i]) +
       "</b>: " +
@@ -8762,7 +8899,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
             Math.round(Math.abs(t.to - t.from) * 100) +
             L("% of the money", "%-i", "% денег") +
             "</td><td>" +
-            CW.money(t.cost) +
+            CW.cash(t.cost) +
             "</td></tr>"
           );
         })
@@ -8949,7 +9086,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     const P = perYear(h),
       a = h.adjclose,
       n = a.length;
-    if (n < 30) return null;
+    if (n < 30 || Data.tooCoarse(h)) return null;
     const from = Math.max(1, n - P);
     let sum = 0,
       sq = 0,
@@ -9312,7 +9449,13 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
         .join("") +
       "</tbody></table>";
     if (mine == null) {
-      $("r-bumpy").textContent = "There isn't enough price history yet to say.";
+      $("r-bumpy").textContent = Data.tooCoarse(h)
+        ? L(
+            "Yahoo Finance rounds this tiny price too much for its swings to be measured.",
+            "Yahoo Finance bu çox kiçik qiyməti o qədər yuvarlaqlaşdırır ki, dalğalanmasını ölçmək olmur.",
+            "Yahoo Finance слишком сильно округляет эту крошечную цену, поэтому её колебания нельзя измерить."
+          )
+        : "There isn't enough price history yet to say.";
       return;
     }
     const spy = Data.get("SPY") && sym !== "SPY" ? yearlySwing(Data.get("SPY")) : null;
@@ -9634,9 +9777,18 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     if (window.CrosswindWind) window.CrosswindWind.sound = ev.target.checked;
   });
 
+  // the asset whose name starts with what was typed, when it isn't a ticker
+  function byName(raw) {
+    const q = raw.toLowerCase(),
+      hit = raw.length > 2 && Data.searchOffline(raw).find((r) => (r.name || "").toLowerCase().startsWith(q));
+    return hit ? { symbol: hit.symbol } : null;
+  }
+
   CW.bindForm($("start-form"), (f) => {
     const raw = f.elements.symbol.value.trim();
-    const known = raw ? Data.describe(raw) : null;
+    // "apple" means AAPL here too, as it does in the search boxes
+    const meant = raw ? window.CrosswindAgents.means(raw) : "";
+    const known = raw ? Data.describe(meant) || byName(raw) : null;
     const amount = Math.max(1, Math.round(+f.elements.amount.value || 1000));
     Account.prefs.set({
       symbol: known ? known.symbol : raw.toUpperCase() || "SPY",
@@ -10556,16 +10708,19 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   function moneyFn(cur) {
     return (v) => {
       if (v == null || !isFinite(v)) return "n/a";
-      const digits = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4;
+      const a = Math.abs(v),
+        digits = a >= 1000 ? 0 : a >= 1 || a === 0 ? 2 : 4,
+        // very small prices (some coins) keep three meaningful digits instead of showing as zero
+        most = a > 0 && a < 0.01 ? Math.min(12, 2 - Math.floor(Math.log10(a))) : digits;
       try {
         return new Intl.NumberFormat("en-US", {
           style: "currency",
           currency: cur || "USD",
           minimumFractionDigits: digits,
-          maximumFractionDigits: digits,
+          maximumFractionDigits: Math.max(digits, most),
         }).format(v);
       } catch (e) {
-        return v.toFixed(digits) + " " + (cur || "");
+        return v.toFixed(Math.max(digits, most)) + " " + (cur || "");
       }
     };
   }
@@ -10660,6 +10815,22 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       else if (u === "млн") v *= 1e6;
       if (v > 0 && v < 1e12) e.amount = v;
     }
+    // other currencies: the number is used as it stands, and the answer says so
+    if (
+      e.amount == null &&
+      (m =
+        q.match(/(?:€|£|₼|₽)\s?(\d[\d,]*(?:\.\d+)?)\s*(k)?/) ||
+        q.match(/(\d[\d,]*(?:\.\d+)?)\s*(k|min|тыс\S*|тысяч\S*)?\s*(?:€|£|₼|₽|euros?\b|eur\b|pounds?\b|gbp\b|manat|azn\b|rubl|rouble|ruble|avro|евро|манат|рубл|фунт)/))
+    ) {
+      const v = parseFloat(m[1].replace(/,/g, "")) * (m[2] ? 1e3 : 1);
+      if (v > 0 && v < 1e12) {
+        e.amount = v;
+        e.foreign = true;
+      }
+    }
+    if (e.amount && /\b(every|each|per|a) (month|week)\b|\b(monthly|weekly)\b|hər (ay|həftə)|кажд\S+ (месяц|недел)|ежемесячно/.test(q))
+      e.regular = true;
+    if (/\bsold\b|satsaydım|продал/.test(q) && !/\b(bought|buy)\b/.test(q)) e.sold = true;
     const AZRU_MON = new RegExp("(" + AZRU_MONTHS.map((x) => x[0]).join("|") + ")\\S*\\s+((?:19|20)\\d\\d)");
     const azruMonth = (w) => AZRU_MONTHS.find((x) => w.startsWith(x[0]))[1];
     // exact dates
@@ -10682,10 +10853,17 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     else if ((m = q.match(new RegExp("(\\d{1,2})\\s+" + AZRU_MON.source))))
       e.date = m[3] + "-" + pad(azruMonth(m[2])) + "-" + pad(m[1]);
     else if ((m = q.match(AZRU_MON))) e.month = m[2] + "-" + pad(azruMonth(m[1]));
+    if (!e.date && (m = q.match(/\b(christmas|xmas)( day)?( in| of)? ((?:19|20)\d\d)\b/))) e.date = m[4] + "-12-25";
+    if ((m = q.match(/\bq([1-4])( of)? ((?:19|20)\d\d)\b/))) e.quarter = [+m[3], +m[1]];
+    // a day that doesn't exist (February 30) is read as that month
+    if (e.date && !isNaN(T(e.date)) && new Date(T(e.date)).toISOString().slice(0, 10) !== e.date) {
+      e.month = e.date.slice(0, 7);
+      delete e.date;
+    }
     if (e.date && isNaN(T(e.date))) delete e.date;
     // years
     const ys = (q.match(/\b(?:19|20)\d\d\b/g) || []).map(Number);
-    if (!e.date && !e.month && ys.length) {
+    if (!e.date && !e.month && !e.quarter && ys.length) {
       if (ys.length >= 2 && (/\b(from|between)\b/.test(q) || /(dan|dən|tan|tən)\b.*(qədər|-?[əa]\b|-?y[əa]\b)|(^| )(с|между|от)\s+(19|20)\d\d/.test(q))) {
         e.fromYear = Math.min(ys[0], ys[1]);
         e.toYear = Math.max(ys[0], ys[1]);
@@ -10726,6 +10904,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       else if (/son il|keçən il|son 12 ay|за (последний |прошлый )?год|год назад|bir il əvvəl/.test(q))
         ((e.days = 365), (e.daysLabel = "year"));
     }
+    if (/\byesterday\b|(^| )dünən( |$)|(^| )вчера( |$)/.test(q)) e.lastDay = true;
     if (/bu il|ilin əvvəlindən|в этом году|с начала года/.test(q)) e.ytd = true;
     if (/bütün tarix|tam tarix|başlanğıcdan|за всю историю|за все время|с самого начала/.test(q)) e.all = true;
     if (/\b(ytd|year to date|this year|so far this year)\b/.test(q)) e.ytd = true;
@@ -10774,11 +10953,25 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
           e.other = tk;
       }
     }
+    // "compare with tesla": the company named right after the comparing word
+    if (!e.other && ctx.Data && ctx.Data.searchOffline && /compar|\bvs\b|versus|\bthan\b|against|\bor\b/.test(q)) {
+      const BRAND = { google: "GOOGL", facebook: "META" };
+      for (const w of q.matchAll(/\b(?:with|to|vs\.?|versus|than|against|or|and) (?=([a-z]{4,})\b)/g)) {
+        if (/^(best|first|home|target|general|american|united|bank|block|public|global|market|last|this|that|them)$/.test(w[1])) continue;
+        const hit = BRAND[w[1]]
+          ? { symbol: BRAND[w[1]] }
+          : ctx.Data.searchOffline(w[1]).find((r) => String(r.name || "").toLowerCase().split(/[ ,.]/)[0] === w[1]);
+        if (hit && hit.symbol !== ctx.sym && ctx.Data.get(hit.symbol)) {
+          e.other = hit.symbol;
+          break;
+        }
+      }
+    }
     if (e.other === ctx.sym) delete e.other;
     return e;
   }
   const timeAsked = (e) =>
-    !!(e.date || e.month || e.year || e.since || e.fromYear || e.days || e.ytd || e.all);
+    !!(e.date || e.month || e.quarter || e.lastDay || e.year || e.since || e.fromYear || e.days || e.ytd || e.all);
 
   // keyword table: phrases (with spaces) count 2, single words 1 (typo-tolerant), regexes 3
   const KW = {
@@ -11251,6 +11444,9 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     { id: "bear", re: /\b(bear markets?|bull markets?|crash(es)?)\b|ayı bazar|медвеж/,
       name: "Bear market and crash",
       text: "A bear market is a fall of 20% or more from a high; a crash is a very fast fall. A bull market is a long rise." },
+    { id: "stock", re: /\bwhat (is|are|does) (a |an )?(stocks?|shares?)( mean)? $/,
+      name: "Stock (share)",
+      text: "A small piece of a company that anyone can buy. If the company becomes worth more, the piece usually does too, and if it does badly, the piece loses value." },
   ];
 
   /* The History agent's list of well-known market sell-offs: the S&P 500's high and low for each. */
@@ -11355,12 +11551,35 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     if (s.what && Object.keys(s).length > 1) s.what -= 1;
     if (s.price && timeAsked(e) && !e.date) s.change = Math.max((s.change || 0) + 1, s.price + 0.3);
     if (s.thanks && toks.length > 4) delete s.thanks;
+    // "the lowest price in 2022", "the average price in 2021": the extremes of that stretch, not its change
+    e.average = /\b(average|mean) (price|close)\b/.test(q);
+    if (
+      (e.average || /\b(highest|lowest) (price|close|point|level)?\b/.test(q)) &&
+      !e.amount &&
+      !/52[- ]week/.test(q)
+    ) {
+      if (e.average || (timeAsked(e) && !e.all && !e.date)) {
+        e.stretch = true;
+        s.high = 20;
+      } else if (e.all) s.high = 20; // "highest price ever" asks for the record, not the change since the start
+    }
+    // "when was it at $100"
+    if (e.amount && !timeAsked(e) && /\bwhen (was|did|has|is)\b/.test(q) && !/\b(invest|put|buy|bought|will)\b/.test(q)) {
+      e.level = e.amount;
+      delete e.amount;
+      s.high = 20;
+    }
+    // things prices can't tell
+    if (/\b(market cap\w*|ceo|p\/e|pe ratio|earnings|revenue|founder|founded|employees|how many shares)\b/.test(q)) {
+      e.beyond = true;
+      s.what = 20;
+    }
     // the Explainer only answers when the question names a term it knows
     if (s.explain) {
       if (termsIn(q).length) s.explain += 2.5;
       else delete s.explain;
     }
-    if (s.explain && s.what) s.what -= 2;
+    if (s.explain && s.what && !e.beyond) s.what -= 2;
     if (s.history && /crash|sell-?offs?|crisis|crises|böhran|çöküş|кризис|обвал/.test(q)) s.history += 2.5;
     if (s.history && (e.year || e.since || e.fromYear) && s.change) s.change -= 1;
     if (s.rule && /\bhow much (should|would) i (put|invest)\b/.test(q)) s.advice = (s.advice || 0) + 1;
@@ -11467,6 +11686,15 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       const i = at(ms - 1);
       return i >= 0 ? { i, clipped: false } : { i: after(ms), clipped: true };
     };
+    if (e.lastDay) return last > 0 ? { i: last - 1, j: last, label: "on the latest trading day" } : null;
+    if (e.quarter) {
+      const [y, k] = e.quarter,
+        s = startOf(y, k * 3 - 2),
+        j = at(T((k === 4 ? y + 1 : y) + "-" + pad(k === 4 ? 1 : k * 3 + 1) + "-01") - DAY),
+        name = "in Q" + k + " " + y;
+      if (s.i < 0 || j <= s.i) return { none: name };
+      return { i: s.i, j, clipped: s.clipped, label: name };
+    }
     if (e.fromYear) {
       const s = startOf(e.fromYear),
         j = at(T(e.toYear + "-12-31"));
@@ -11631,8 +11859,63 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   };
 
   A.high = (c, x) => {
-    const { X, f, money } = x,
+    const { X, f, money, e } = x,
       L = X.last;
+    if (e.level) {
+      const up = X.c.findIndex((v) => v >= e.level);
+      let cross = -1;
+      for (let i = 1; i <= L; i++) if (X.c[i] >= e.level !== X.c[i - 1] >= e.level) cross = i;
+      if (up < 0)
+        c.fact(
+          f.sym + " has never closed as high as " + money(e.level) + " in our data. Its highest close is " + b(money(X.c[X.hiC])) + " on " + date(X.d[X.hiC]) + ".",
+          [X.ev("Highest close", X.hiC, money(X.c[X.hiC]))]
+        );
+      else if (cross < 0)
+        c.fact(
+          f.sym + " has been above " + money(e.level) + " for all of our data. Its lowest close is " + b(money(X.c[X.loC])) + " on " + date(X.d[X.loC]) + ".",
+          [X.ev("Lowest close", X.loC, money(X.c[X.loC]))]
+        );
+      else {
+        if (up > 0)
+          c.fact(f.sym + " first closed at " + money(e.level) + " or more on " + b(date(X.d[up])) + ", at " + money(X.c[up]) + ".", [
+            X.ev("First close there", up, money(X.c[up])),
+          ]);
+        c.fact("It last crossed that price on " + b(date(X.d[cross])) + ", when it closed at " + money(X.c[cross]) + ".", [
+          X.ev("Last crossing", cross, money(X.c[cross])),
+        ]);
+      }
+      c.method.push("Every daily close compared with that price. Older closes are adjusted for share splits.");
+      return;
+    }
+    if (e.stretch) {
+      const p = resolve(e, X) || { i: Math.max(0, X.back(365)), j: L, label: "over the last year" };
+      if (p.none) {
+        c.unknown(
+          "We don't have prices for " + f.sym + " " + p.none + ". Our data runs from " + date(X.d[0]) + " to " + date(X.d[L]) + "."
+        );
+        return;
+      }
+      // a year's stretch is measured from the close before it, which isn't one of its own days
+      const from = Math.min(p.j, (e.year || e.month || e.quarter || e.since || e.fromYear || e.ytd) && !p.clipped ? p.i + 1 : p.i);
+      let hi = from,
+        lo = from,
+        sum = 0;
+      for (let i = from; i <= p.j; i++) {
+        if (X.c[i] > X.c[hi]) hi = i;
+        if (X.c[i] < X.c[lo]) lo = i;
+        sum += X.c[i];
+      }
+      const ends = "Highest close " + p.label + ": " + b(money(X.c[hi])) + " on " + date(X.d[hi]) + ". Lowest: " + b(money(X.c[lo])) + " on " + date(X.d[lo]) + ".",
+        mean = "Average close " + p.label + ": " + b(money(sum / (p.j - from + 1))) + ".";
+      const say = [
+        () => c.fact(ends, [X.ev("Highest close", hi, money(X.c[hi])), X.ev("Lowest close", lo, money(X.c[lo]))]),
+        () => c.calc(mean, [X.ev("From", from, money(X.c[from])), X.ev("To", p.j, money(X.c[p.j]))]),
+      ];
+      (e.average ? say.reverse() : say).forEach((f) => f());
+      if (p.clipped) c.unknown("Our prices only start on " + date(X.d[0]) + ", so this counts from there.");
+      c.method.push("Every daily close in that stretch, without dividends.");
+      return;
+    }
     c.fact(
       "The highest close we have for " +
         f.sym +
@@ -11884,9 +12167,12 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
       );
       return;
     }
+    if (e.foreign) c.unknown("We don't convert currencies, so we counted your amount as US dollars.");
+    if (e.regular) c.unknown("We can only work out one sum put in once, not a regular amount. Here is that sum put in once.");
+    if (e.sold) c.unknown("To work out a sale we'd also need the day you bought. Here is what buying then and holding on would have done.");
     const { i } = p,
       // "in 2019" or "in March 2020" says when the money went in; it is still in today
-      j = p.year || e.month ? L : p.j,
+      j = p.year || e.month || e.quarter || e.lastDay ? L : p.j,
       grow = X.a[j] / X.a[i],
       growP = X.c[j] / X.c[i];
     if (p.clipped)
@@ -12010,6 +12296,8 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
         ]
       );
     }
+    // asked about months only: the month comes first
+    if (/month/.test(x.q) && !/year/.test(x.q) && fm.length >= 6) c.claims.unshift(c.claims.pop());
     const ly = X.years[X.years.length - 1];
     if (ly && ly.partial)
       c.calc(
@@ -12185,6 +12473,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   };
 
   A.swing = (c, x) => {
+    if (coarse(c, x)) return;
     const { X, f, ctx, money } = x,
       v = X.vol;
     const methods = [
@@ -12733,9 +13022,22 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
     c.method.push("Change in adjusted close minus change in plain close over the same dates.");
   };
 
+  // a price Yahoo rounds too hard has no swing worth measuring (see tooCoarse in data.js)
+  function coarse(c, x) {
+    const D = x.ctx.Data;
+    if (!D || !D.tooCoarse || !x.f.h || !D.tooCoarse(x.f.h)) return false;
+    c.unknown("Yahoo Finance rounds " + x.f.sym + "'s tiny price so much that its swings can't be measured.");
+    return true;
+  }
+
   A.rule = (c, x) => {
     const { X, f } = x,
       R = f.rule;
+    if (X.n < 120) {
+      c.unknown("Crosswind's rule needs at least 120 days of prices, and " + f.sym + " has " + X.n + " so far.");
+      return;
+    }
+    if (coarse(c, x)) return;
     if (!R || !R.raw) {
       c.unknown("We couldn't run Crosswind's rule on these prices.");
       return;
@@ -13005,7 +13307,8 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   };
 
   A.what = (c, x) => {
-    const { X, f } = x;
+    const { X, f, e } = x;
+    if (e.beyond) c.unknown("We only read prices, so we can't tell you a company's size, profits or people.");
     c.fact(String(f.whatIs || f.name || f.sym).replace(/<[^>]+>/g, ""), [
       { what: "Name and type", date: X.d[X.last], value: f.name || f.sym, source: "Yahoo Finance listing" },
     ]);
@@ -14234,6 +14537,7 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   ["Try asking more specifically.", "Daha konkret soruşmağa çalışın.", "Попробуйте спросить конкретнее."],
 
   // ---------- price, highs and lows ----------
+  ["{} closed at <b>{}</b> on {}, the last trading day on or before {} (markets were closed that day).", "{0} {2} tarixində <b>{1}</b> qiymətində bağlandı ({3} günü bazar bağlı idi, bu ondan əvvəlki son ticarət günüdür).", "{0} закрылся на <b>{1}</b> {2} ({3} биржа не работала, это последний торговый день перед этим)."],
   ["{} closed at <b>{}</b> on {}.", "{0} {2} tarixində <b>{1}</b> qiymətində bağlandı.", "{0} закрылся на <b>{1}</b> {2}."],
   ["{} last closed at <b>{}</b> on {}.", "{0} son dəfə {2} tarixində <b>{1}</b> qiymətində bağlandı.", "Последнее закрытие {0}: <b>{1}</b> {2}."],
   ["That's {} from the close before ({} on {}).", "Bu, əvvəlki bağlanışla ({2}: {1}) müqayisədə {0} deməkdir.", "Это {0} к предыдущему закрытию ({1} {2})."],
@@ -14715,6 +15019,31 @@ window.CrosswindLab = {"ran":"2026-12-23","qualified":true,"gates":[{"name":"Fac
   ["Range of 1-year outcomes?", "1 illik nəticələrin aralığı?", "Диапазон исходов за 1 год?"],
   ["Compare with the S&P 500", "S&P 500 ilə müqayisə et", "Сравни с S&P 500"],
   ["How much would Crosswind put in?", "Crosswind nə qədər qoyardı?", "Сколько вложил бы Crosswind?"],
+
+  // ---------- added 2026-12-23 ----------
+  ["Stock (share)", "Səhm", "Акция"],
+  ["<b>Stock (share)</b>: {}", "<b>Səhm</b>: {0}", "<b>Акция</b>: {0}"],
+  ["First close there", "Orada ilk bağlanış", "Первое закрытие на этом уровне"],
+  ["Last crossing", "Son keçid", "Последнее пересечение"],
+  ["A small piece of a company that anyone can buy.", "Hər kəsin ala biləcəyi, şirkətin kiçik bir hissəsi.", "Маленькая часть компании, которую может купить любой."],
+  ["If the company becomes worth more, the piece usually does too, and if it does badly, the piece loses value.", "Şirkətin dəyəri artanda bu hissənin də dəyəri adətən artır, işləri pis gedəndə isə azalır.", "Если компания дорожает, обычно дорожает и эта часть, а если дела идут плохо, она теряет в цене."],
+  ["{} has never closed as high as {} in our data. Its highest close is <b>{}</b> on {}.", "Məlumatlarımızda {0} heç vaxt {1} səviyyəsində bağlanmayıb. Ən yüksək bağlanışı <b>{2}</b> olub ({3}).", "По нашим данным, {0} никогда не закрывался на уровне {1}. Самая высокая цена закрытия — <b>{2}</b> ({3})."],
+  ["{} has been above {} for all of our data. Its lowest close is <b>{}</b> on {}.", "Bütün məlumatlarımız boyu {0} qiyməti {1} səviyyəsindən yuxarı olub. Ən aşağı bağlanışı <b>{2}</b> olub ({3}).", "За весь период наших данных {0} стоил дороже {1}. Самая низкая цена закрытия — <b>{2}</b> ({3})."],
+  ["{} first closed at {} or more on <b>{}</b>, at {}.", "{0} ilk dəfə {1} və ya daha yuxarı qiymətlə <b>{2}</b> tarixində bağlanıb: {3}.", "{0} впервые закрылся на уровне {1} или выше <b>{2}</b>: {3}."],
+  ["It last crossed that price on <b>{}</b>, when it closed at {}.", "Bu qiyməti sonuncu dəfə <b>{0}</b> tarixində keçib, həmin gün {1} ilə bağlanıb.", "Последний раз цена пересекла этот уровень <b>{0}</b>, закрывшись на {1}."],
+  ["Every daily close compared with that price. Older closes are adjusted for share splits.", "Hər gündəlik bağlanış bu qiymətlə müqayisə edilib. Köhnə qiymətlər səhm bölünmələrinə görə düzəldilib.", "Каждая дневная цена закрытия сравнена с этой ценой. Старые цены пересчитаны с учётом дробления акций."],
+  ["Highest close {}: <b>{}</b> on {}. Lowest: <b>{}</b> on {}.", "Ən yüksək bağlanış {0}: <b>{1}</b> ({2}). Ən aşağı: <b>{3}</b> ({4}).", "Самая высокая цена закрытия {0}: <b>{1}</b> ({2}). Самая низкая: <b>{3}</b> ({4})."],
+  ["Average close {}: <b>{}</b>.", "Orta bağlanış qiyməti {0}: <b>{1}</b>.", "Средняя цена закрытия {0}: <b>{1}</b>."],
+  ["Every daily close in that stretch, without dividends.", "Həmin dövrün bütün gündəlik bağlanışları, dividendlərsiz.", "Все дневные цены закрытия за этот период, без дивидендов."],
+  ["We don't convert currencies, so we counted your amount as US dollars.", "Valyutaları çevirmirik, ona görə məbləğinizi ABŞ dolları kimi hesabladıq.", "Мы не пересчитываем валюты, поэтому посчитали вашу сумму как доллары США."],
+  ["We can only work out one sum put in once, not a regular amount. Here is that sum put in once.", "Biz yalnız bir dəfə qoyulan məbləği hesablaya bilirik, müntəzəm məbləği yox. Bu, həmin məbləğin bir dəfə qoyulmuş halıdır.", "Мы умеем считать только разовую сумму, а не регулярные взносы. Вот результат для этой суммы, вложенной один раз."],
+  ["To work out a sale we'd also need the day you bought. Here is what buying then and holding on would have done.", "Satışı hesablamaq üçün aldığınız gün də lazımdır. Bu isə həmin vaxt alıb saxlamağın nəticəsidir.", "Чтобы посчитать продажу, нужен ещё день покупки. Вот что дала бы покупка в тот момент, если не продавать."],
+  ["We only read prices, so we can't tell you a company's size, profits or people.", "Biz yalnız qiymətləri oxuyuruq, ona görə şirkətin ölçüsü, qazancı və ya rəhbərliyi haqqında deyə bilmərik.", "Мы читаем только цены, поэтому не можем рассказать о размере компании, её прибыли или людях."],
+  ["Crosswind's rule needs at least 120 days of prices, and {} has {} so far.", "Crosswind qaydasına ən azı 120 günlük qiymət lazımdır, {0} üçün isə hələlik {1} gün var.", "Правилу Crosswind нужно не меньше 120 дней цен, а у {0} их пока {1}."],
+  ["Yahoo Finance rounds {}'s tiny price so much that its swings can't be measured.", "Yahoo Finance {0} aktivinin çox kiçik qiymətini o qədər yuvarlaqlaşdırır ki, dalğalanmasını ölçmək olmur.", "Yahoo Finance так сильно округляет крошечную цену {0}, что её колебания нельзя измерить."],
+  ["Past results don't settle what's right for you.", "Keçmiş nəticələr sizə nəyin uyğun olduğunu həll etmir.", "Прошлые результаты не решают, что подходит именно вам."],
+  ["on the latest trading day", "son ticarət günündə", "в последний торговый день"],
+  ["in Q{} {}", "{1}-ci ilin {0}-ci rübündə", "в {0}-м квартале {1} года"],
 
   // ---------- assets ----------
   ["S&P 500", "S&P 500", "S&P 500"],
