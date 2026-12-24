@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15-intel   # Apple Silicon runners are often full; the app is built for both either way
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-15-intel]
+        os: [macos-15-intel, macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -57,3 +57,16 @@ jobs:
         with:
           name: shots-${{ matrix.os }}
           path: shots
+
+  # temporary: what macOS makes of the .dmg people download today
+  old:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - run: |
+          curl -fsSL -o old.dmg https://github.com/husi0/crosswind/raw/main/download/Crosswind-mac.dmg
+          hdiutil attach old.dmg -nobrowse -readonly -mountpoint /tmp/old
+          ditto /tmp/old/Crosswind.app /tmp/Crosswind.app
+          codesign --verify --deep --strict --verbose=2 /tmp/Crosswind.app || true
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" /tmp/Crosswind.app
+          spctl --assess --type execute --verbose=4 /tmp/Crosswind.app || true
