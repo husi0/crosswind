@@ -1,24 +1,57 @@
 name: Mac app
 
+# Builds the Mac app on a Mac, then opens it on Apple Silicon and Intel Macs.
+# The finished .dmg is the "Crosswind-mac" artifact of the run.
 on:
-  push:
-    branches: [claude/project-thread-hjyxps]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - site/**
+      - build/**
+      - main.js
+      - preload.js
+      - package.json
+      - package-lock.json
+      - tools/check-mac-dmg.sh
+      - .github/workflows/mac-app.yml
 
 permissions:
   contents: read
 
 jobs:
-  current:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:mac -- --publish never
+      - run: ls -l dist && shasum -a 256 dist/Crosswind-mac.dmg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Crosswind-mac
+          path: dist/Crosswind-mac.dmg
+          compression-level: 0
+          if-no-files-found: error
+
+  open:
+    needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15]
+        os: [macos-26, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - run: curl -fL -o Crosswind.dmg https://github.com/husi0/crosswind/raw/main/download/Crosswind-mac.dmg
-      - run: tools/check-mac-dmg.sh Crosswind.dmg shots
+      - uses: actions/download-artifact@v7
+        with:
+          name: Crosswind-mac
+      - run: tools/check-mac-dmg.sh Crosswind-mac.dmg shots
       - uses: actions/upload-artifact@v6
         if: always()
         with:

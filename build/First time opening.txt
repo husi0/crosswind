@@ -1,0 +1,17 @@
+ENGLISH
+1. Drag Crosswind onto the Applications folder.
+2. Open Crosswind from Applications. The first time, macOS says it could not verify the app. Click Done.
+3. Open System Settings > Privacy & Security, scroll down and click Open Anyway next to Crosswind.
+4. Enter your Mac password. From then on it opens normally.
+
+AZƏRBAYCANCA
+1. Crosswind-i Applications qovluğunun üzərinə çəkin.
+2. Crosswind-i Applications qovluğundan açın. İlk dəfə macOS tətbiqi yoxlaya bilmədiyini yazacaq. Done düyməsini basın.
+3. System Settings > Privacy & Security bölməsini açın, aşağı sürüşdürün və Crosswind-in yanında Open Anyway düyməsini basın.
+4. Mac parolunuzu daxil edin. Bundan sonra tətbiq adi qaydada açılacaq.
+
+РУССКИЙ
+1. Перетащите Crosswind в папку «Программы» (Applications).
+2. Откройте Crosswind из этой папки. В первый раз macOS сообщит, что не удалось проверить приложение. Нажмите «Готово».
+3. Откройте «Системные настройки» > «Конфиденциальность и безопасность», прокрутите вниз и нажмите «Все равно открыть» рядом с Crosswind.
+4. Введите пароль от Mac. После этого приложение будет открываться как обычно.
