@@ -2073,9 +2073,7 @@ L.add({
   Research: ["Araşdırma", "Исследование"],
   Settings: ["Ayarlar", "Настройки"],
   "Download Crosswind for Windows": ["Crosswind-i Windows üçün yüklə", "Скачать Crosswind для Windows"],
-  "Download Crosswind for Mac": ["Crosswind-i Mac üçün yüklə", "Скачать Crosswind для Mac"],
   "Windows app": ["Windows tətbiqi", "Для Windows"],
-  "Mac app": ["Mac tətbiqi", "Для Mac"],
   "Switch between light and dark": ["Açıq və tünd rejim arasında keç", "Переключить светлую и тёмную тему"],
   "Switch to light mode": ["Açıq rejimə keç", "Включить светлую тему"],
   "Switch to dark mode": ["Tünd rejimə keç", "Включить тёмную тему"],
@@ -2422,7 +2420,6 @@ L.add({
   ],
   "Try for free": ["Pulsuz sınayın", "Попробовать бесплатно"],
   "Download for Windows": ["Windows üçün yüklə", "Скачать для Windows"],
-  "Download for Mac": ["Mac üçün yüklə", "Скачать для Mac"],
   "Windows 10 or 11, about 120 MB. Windows may warn that the app is from an unknown publisher; choose More info, then Run anyway.": [
     "Windows 10 və ya 11, təxminən 120 MB. Windows tətbiqin naməlum nəşriyyatçıdan olduğunu xəbərdar edə bilər; More info, sonra Run anyway seçin.",
     "Windows 10 или 11, около 120 МБ. Windows может предупредить, что издатель неизвестен; выберите «Подробнее», затем «Выполнить в любом случае».",
@@ -6894,34 +6891,13 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     CW.applyTheme(CW.prefs().theme);
   });
 
-  // the app download: Windows by default, Mac on a Mac
+  // the app is for Windows only, so a Mac gets no download button
   (function () {
     const mac =
       /Mac/i.test(
         (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ""
       ) && !/iPhone|iPad/i.test(navigator.userAgent || "");
-    if (!mac) return;
-    const url = "https://github.com/husi0/crosswind/raw/main/download/Crosswind-mac.dmg";
-    document.querySelectorAll("a.get-app").forEach((a) => {
-      a.href = url;
-      a.title = "Download Crosswind for Mac";
-      const label = a.querySelector(".label");
-      if (label) label.textContent = "Mac app";
-      else a.lastChild.textContent = "Download for Mac";
-    });
-    const note = $("app-note");
-    if (note)
-      note.innerHTML = L(
-        "Apple Silicon Macs (M1 and newer), about 270 MB. The app isn't signed by Apple, so the first time you open it, run this once in Terminal: ",
-        "Apple Silicon Mac-lar (M1 və daha yeni), təxminən 270 MB. Tətbiq Apple tərəfindən imzalanmayıb, ona görə ilk dəfə açanda Terminal-da bunu bir dəfə işlədin: ",
-        "Mac на Apple Silicon (M1 и новее), около 270 МБ. Приложение не подписано Apple, поэтому при первом запуске один раз выполните в Терминале: "
-      ) +
-        "<code>xattr -cr /Applications/Crosswind.app &amp;&amp; codesign --force --deep -s - /Applications/Crosswind.app</code>" +
-        L(
-          ". If you'd rather not, this page in your browser does everything the app does.",
-          ". İstəmirsinizsə, brauzerdəki bu səhifə tətbiqin gördüyü hər şeyi edir.",
-          ". Если не хотите, эта страница в браузере умеет всё то же, что и приложение."
-        );
+    if (mac) document.querySelectorAll(".get-app").forEach((el) => el.remove());
   })();
 
   // routing: #/path?query
