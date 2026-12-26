@@ -2042,7 +2042,9 @@ details.tx-folding { overflow: hidden; }
     if (document.title) document.title = L.t(document.title);
     new MutationObserver((list) => {
       for (const m of list) {
-        if (m.type === "characterData") textNode(m.target);
+        // through walk, which passes over scripts: while the page loads, 5.8 MB of saved prices arrive piece by
+        // piece, and each piece counts as a changed text
+        if (m.type === "characterData") walk(m.target);
         else if (m.type === "attributes") {
           if (m.target.nodeType === 1 && !SKIP[m.target.nodeName]) attrsOf(m.target);
         } else for (const n of m.addedNodes) walk(n);
@@ -4098,16 +4100,17 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
   // pack decoding
 
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  const B64_INDEX = {};
-  for (let i = 0; i < B64.length; i++) B64_INDEX[B64[i]] = i;
+  const B64_INDEX = new Int8Array(128).fill(-1); // character code -> value
+  for (let i = 0; i < B64.length; i++) B64_INDEX[B64.charCodeAt(i)] = i;
 
   function unvlq(text, signed) {
     const out = [];
     let value = 0,
       mult = 1;
     for (let i = 0; i < text.length; i++) {
-      const digit = B64_INDEX[text[i]];
-      if (digit === undefined) throw new Error("Saved data is damaged.");
+      const code = text.charCodeAt(i),
+        digit = code < 128 ? B64_INDEX[code] : -1;
+      if (digit < 0) throw new Error("Saved data is damaged.");
       value += (digit & 31) * mult;
       if (digit & 32) {
         mult *= 32;
@@ -4122,8 +4125,13 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
 
   const DAY_MS = 86400000;
 
+  /* Day number -> "2026-12-26". Every saved history shares the same trading days, so each day's text is made
+     once and kept. Making a Date object for every day of every history was the slowest part of reading one. */
+  const isoDays = new Map();
   function isoFromDayNumber(n) {
-    return new Date(n * DAY_MS).toISOString().slice(0, 10);
+    let iso = isoDays.get(n);
+    if (iso === undefined) isoDays.set(n, (iso = new Date(n * DAY_MS).toISOString().slice(0, 10)));
+    return iso;
   }
 
   function dayNumber(iso) {
@@ -4204,6 +4212,8 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
   let frozenCash;
 
   function deepFreeze(obj) {
+    // a list of plain values (dates, prices) has nothing inside to freeze
+    if (Array.isArray(obj) && (!obj.length || typeof obj[0] !== "object")) return Object.freeze(obj);
     Object.keys(obj).forEach((k) => {
       const v = obj[k];
       if (v && typeof v === "object" && !Object.isFrozen(v)) deepFreeze(v);
@@ -6709,6 +6719,16 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
   CW.signed = (v, d = 1) =>
     v == null || !isFinite(v) ? "n/a" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(d) + "%";
   CW.fall = (v, d = 0) => (v == null ? "n/a" : Math.abs(v * 100).toFixed(d) + "%");
+  const formats = new Map(); // making a number format is slow, and the chart readout needs one on every mouse move
+  const format = (currency, least, most) => {
+    const key = currency + least + "," + most;
+    if (!formats.has(key))
+      formats.set(
+        key,
+        new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: least, maximumFractionDigits: most })
+      );
+    return formats.get(key);
+  };
   CW.money = (v, cur) => {
     if (v == null || !isFinite(v)) return "n/a";
     const a = Math.abs(v);
@@ -6716,24 +6736,16 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
     const digits = a >= 1000 ? 0 : a >= 1 || a === 0 ? 2 : 4;
     const most = a > 0 && a < 0.01 ? Math.min(12, 2 - Math.floor(Math.log10(a))) : digits;
     try {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: cur || "USD",
-        minimumFractionDigits: digits,
-        maximumFractionDigits: Math.max(digits, most),
-      }).format(v);
+      return format(cur || "USD", digits, Math.max(digits, most)).format(v);
     } catch (e) {
       return v.toFixed(Math.max(digits, most)) + " " + (cur || "");
     }
   };
   // an amount of money (not a price): whole dollars from 1,000 up, cents below
-  CW.cash = (v) =>
-    v.toLocaleString("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2,
-      maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2,
-    });
+  CW.cash = (v) => {
+    const digits = Math.abs(v) >= 1000 ? 0 : 2;
+    return format("USD", digits, digits).format(v);
+  };
   CW.date = (iso) => L.date(iso);
   CW.time = (iso) => L.time(iso);
   CW.color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -7817,7 +7829,7 @@ window.CROSSWIND_DIRECTORY = "7203.T\tToyota Motor (Tokyo)\ts\nA\tAgilent Techno
 </script>
 <script data-src="data/lab.js">
 /* Generated by qualify.mjs; don't edit. */
-window.CrosswindLab = {"ran":"2026-12-24","qualified":true,"required":9,"tricks":{"passed":207,"of":207},"sums":127,"covered":0.8790385591542446,"results":{"since":"2016","assets":28,"fall":[-0.2625415,-0.4085925],"growth":[0.0966655,0.110702]},"lab":{"champion":"1.0","tested":7,"passed":7,"latest":"2026-12-21","challengers":[{"change":"Measure the swing over 90 days instead of 60","passes":true,"design":[19,6],"unseen":[16,11]},{"change":"Measure the swing over 100 days instead of 60","passes":true,"design":[20,6],"unseen":[17,11]},{"change":"Count recent days more, over 120 days","passes":true,"design":[18,9],"unseen":[20,8]},{"change":"Measure over 90 days and move money when the change is over 3%","passes":true,"design":[17,8],"unseen":[18,10]},{"change":"Measure over 90 days and move money when the change is over 2%","passes":true,"design":[21,5],"unseen":[17,10]},{"change":"Measure over 120 days and move money when the change is over 2%","passes":true,"design":[18,8],"unseen":[16,12]},{"change":"Move money when the change is over 2% (not 5%)","passes":true,"design":[16,7],"unseen":[20,4]}]}};
+window.CrosswindLab = {"ran":"2026-12-26","qualified":true,"required":9,"tricks":{"passed":207,"of":207},"sums":127,"covered":0.8790385591542446,"results":{"since":"2016","assets":28,"fall":[-0.2625415,-0.4085925],"growth":[0.0966655,0.110702]},"lab":{"champion":"1.0","tested":7,"passed":7,"latest":"2026-12-21","challengers":[{"change":"Measure the swing over 90 days instead of 60","passes":true,"design":[19,6],"unseen":[16,11]},{"change":"Measure the swing over 100 days instead of 60","passes":true,"design":[20,6],"unseen":[17,11]},{"change":"Count recent days more, over 120 days","passes":true,"design":[18,9],"unseen":[20,8]},{"change":"Measure over 90 days and move money when the change is over 3%","passes":true,"design":[17,8],"unseen":[18,10]},{"change":"Measure over 90 days and move money when the change is over 2%","passes":true,"design":[21,5],"unseen":[17,10]},{"change":"Measure over 120 days and move money when the change is over 2%","passes":true,"design":[18,8],"unseen":[16,12]},{"change":"Move money when the change is over 2% (not 5%)","passes":true,"design":[16,7],"unseen":[20,4]}]}};
 
 </script>
 <script data-src="data/screen.js">
@@ -7875,11 +7887,22 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
     for (const x of xs) s += (x - m) * (x - m);
     return Math.sqrt(s / (n - 1));
   }
-  const slice = (r, lo, hi) => {
-    const out = [];
-    for (let i = Math.max(1, lo); i < hi; i++) if (isFinite(r[i])) out.push(r[i]);
-    return out;
-  };
+  // the same over days lo to hi - 1 of r, skipping broken ones; it runs thousands of times a check, so it copies nothing
+  function sdOf(r, lo, hi) {
+    lo = Math.max(1, lo);
+    let n = 0,
+      m = 0;
+    for (let i = lo; i < hi; i++)
+      if (isFinite(r[i])) {
+        m += r[i];
+        n++;
+      }
+    if (n < 2) return NaN;
+    m /= n;
+    let s = 0;
+    for (let i = lo; i < hi; i++) if (isFinite(r[i])) s += (r[i] - m) * (r[i] - m);
+    return Math.sqrt(s / (n - 1));
+  }
 
   // Each measure: the yearly swing as seen at the close of day t (using days up to and including t).
   // `reads` says which slice of the same price series it uses; `how` says how it weighs it.
@@ -7890,14 +7913,14 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       reads: "daily moves, last 60 days",
       how: "equal weights",
       prod: true,
-      at: (r, t, ppy) => sd(slice(r, t - 59, t + 1)) * Math.sqrt(ppy),
+      at: (r, t, ppy) => sdOf(r, t - 59, t + 1) * Math.sqrt(ppy),
     },
     {
       id: "d20",
       name: "Last 20 days only",
       reads: "daily moves, last 20 days",
       how: "equal weights",
-      at: (r, t, ppy) => sd(slice(r, t - 19, t + 1)) * Math.sqrt(ppy),
+      at: (r, t, ppy) => sdOf(r, t - 19, t + 1) * Math.sqrt(ppy),
     },
     {
       id: "ewma",
@@ -7908,8 +7931,8 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
         // exponentially weighted, same decay as the engine's "recent days counted more" (span 60)
         const lam = 1 - 2 / 61;
         if (!st.ewma || st.ewma.t !== t - 1) {
-          const seed = slice(r, t - 119, t - 59);
-          let v = seed.length > 1 ? sd(seed) ** 2 : 0;
+          const seed = sdOf(r, t - 119, t - 59);
+          let v = isFinite(seed) ? seed ** 2 : 0;
           for (let i = Math.max(1, t - 59); i <= t; i++)
             if (isFinite(r[i])) v = lam * v + (1 - lam) * r[i] * r[i];
           st.ewma = { t, v };
@@ -7924,7 +7947,7 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       name: "Last year",
       reads: "daily moves, last 250 days",
       how: "equal weights",
-      at: (r, t, ppy) => sd(slice(r, t - 249, t + 1)) * Math.sqrt(ppy),
+      at: (r, t, ppy) => sdOf(r, t - 249, t + 1) * Math.sqrt(ppy),
     },
     {
       id: "wk",
@@ -7958,11 +7981,15 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       reads: "daily moves, last 60 days",
       how: "only the down days count",
       at: (r, t, ppy) => {
-        const xs = slice(r, t - 59, t + 1);
-        if (xs.length < 30) return NaN;
-        let s = 0;
-        for (const x of xs) if (x < 0) s += x * x;
-        return Math.sqrt((2 * s) / (xs.length - 1)) * Math.sqrt(ppy); // doubled: a symmetric swing has half its days down
+        let s = 0,
+          k = 0;
+        for (let i = Math.max(1, t - 59); i <= t; i++)
+          if (isFinite(r[i])) {
+            k++;
+            if (r[i] < 0) s += r[i] * r[i];
+          }
+        if (k < 30) return NaN;
+        return Math.sqrt((2 * s) / (k - 1)) * Math.sqrt(ppy); // doubled: a symmetric swing has half its days down
       },
     },
   ];
@@ -8014,38 +8041,18 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
   /* The swing over the last `days` closes, a year: the rule's own measure when days is 60. */
   function swing(h, days) {
     const r = logReturns(h);
-    return sd(slice(r, r.length - (days || 60), r.length)) * Math.sqrt(ppyOf(h));
+    return sdOf(r, r.length - (days || 60), r.length) * Math.sqrt(ppyOf(h));
   }
 
-  /* opts: { target (0.15), max (1), band (0.05), rebalance ("weekly"), step (sampling for the history check, default 5) }
-     -> everything the page and the research agents need, with the dates and values it rests on */
-  function check(h, opts) {
-    opts = Object.assign({ target: 0.15, max: 1, band: 0.05, rebalance: "weekly", step: 5 }, opts || {});
-    const r = logReturns(h),
-      ppy = ppyOf(h),
-      n = h.adjclose.length,
-      T = n - 1;
-    if (n < 300) return null;
-    const st = {};
-    // today
-    const today = METHODS.map((m) => {
-      const v = m.at(r, T, ppy, {});
-      return {
-        id: m.id,
-        name: m.name,
-        reads: m.reads,
-        how: m.how,
-        prod: !!m.prod,
-        vol: v,
-        weight: isFinite(v) ? weightFor(v, opts.target, opts.max) : NaN,
-      };
-    });
-    const prod = today.find((m) => m.prod);
-    const ws = today.filter((m) => isFinite(m.weight)).map((m) => m.weight);
-    const lo = Math.min(...ws),
-      hi = Math.max(...ws);
-
-    // history: each measure's guess vs the swing of the following month; their mistakes; how often the range caught it
+  /* How the six measures did over the asset's history, kept for as long as that history is in use: changing how
+     careful you want to be asks for it again with the same prices. */
+  const pasts = new WeakMap();
+  function pastOf(h, r, ppy, step) {
+    const kept = pasts.get(h);
+    if (kept && kept.step === step) return kept;
+    const n = r.length,
+      st = {};
+    // each measure's guess vs the swing of the following month; their mistakes; how often the range caught it
     const start = 260,
       errs = METHODS.map(() => []),
       abs = METHODS.map(() => 0);
@@ -8056,9 +8063,9 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
     const prodVols = [],
       misses = [], // in date order
       known = []; // the same, sorted, holding only months that had already ended on day t
-    const lag = Math.ceil(HORIZON / opts.step);
-    for (let t = start; t + HORIZON < n; t += opts.step) {
-      const next = sd(slice(r, t + 1, t + HORIZON + 1)) * Math.sqrt(ppy);
+    const lag = Math.ceil(HORIZON / step);
+    for (let t = start; t + HORIZON < n; t += step) {
+      const next = sdOf(r, t + 1, t + HORIZON + 1) * Math.sqrt(ppy);
       const guesses = METHODS.map((m) => (m.id === "ewma" ? m.at(r, t, ppy, st) : m.at(r, t, ppy)));
       if (!isFinite(next) || guesses.some((g) => !isFinite(g))) continue;
       samples++;
@@ -8078,9 +8085,6 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       misses.push(miss);
       prodVols.push(guesses[0]);
     }
-    METHODS.forEach((m, k) => {
-      today[k].miss = samples ? abs[k] / samples : NaN;
-    });
     // how alike the measures' mistakes were: average correlation of their errors, and the
     // number of truly independent measures it implies (n / (1 + (n - 1) * average correlation))
     const pairs = [];
@@ -8091,6 +8095,49 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       rho = good.length ? good.reduce((s, p) => s + p.c, 0) / good.length : NaN;
     const k = METHODS.length,
       nEff = isFinite(rho) ? k / (1 + (k - 1) * Math.max(0, rho)) : NaN;
+    const up = (x, y) => x - y;
+    const past = {
+      step, start, samples, covered, tested, testedFrom, abs, pairs, rho, nEff,
+      misses: misses.slice().sort(up),
+      vols: prodVols.slice().sort(up),
+    };
+    pasts.set(h, past);
+    return past;
+  }
+
+  /* opts: { target (0.15), max (1), band (0.05), rebalance ("weekly"), step (sampling for the history check, default 5) }
+     -> everything the page and the research agents need, with the dates and values it rests on */
+  function check(h, opts) {
+    opts = Object.assign({ target: 0.15, max: 1, band: 0.05, rebalance: "weekly", step: 5 }, opts || {});
+    const r = logReturns(h),
+      ppy = ppyOf(h),
+      n = h.adjclose.length,
+      T = n - 1;
+    if (n < 300) return null;
+    // today
+    const today = METHODS.map((m) => {
+      const v = m.at(r, T, ppy, {});
+      return {
+        id: m.id,
+        name: m.name,
+        reads: m.reads,
+        how: m.how,
+        prod: !!m.prod,
+        vol: v,
+        weight: isFinite(v) ? weightFor(v, opts.target, opts.max) : NaN,
+      };
+    });
+    const prod = today.find((m) => m.prod);
+    const ws = today.filter((m) => isFinite(m.weight)).map((m) => m.weight);
+    const lo = Math.min(...ws),
+      hi = Math.max(...ws);
+
+    // history: how each measure did in the past (the same whatever swing you aim for, so it is worked out once)
+    const past = pastOf(h, r, ppy, opts.step),
+      { samples, covered, tested, testedFrom, start, pairs, rho, nEff } = past;
+    METHODS.forEach((m, k) => {
+      today[k].miss = samples ? past.abs[k] / samples : NaN;
+    });
     const best = today
       .slice()
       .filter((m) => isFinite(m.miss))
@@ -8098,14 +8145,14 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
 
     // the month ahead: today's middle measure, stretched by how far past months strayed from theirs
     const nowVols = today.map((m) => m.vol).filter((v) => isFinite(v));
-    const all = misses.slice().sort((x, y) => x - y);
+    const all = past.misses;
     const ahead =
       tested >= TESTED && nowVols.length === METHODS.length
         ? { lo: middle(nowVols) * Math.exp(pct(all, TAIL)), hi: middle(nowVols) * Math.exp(pct(all, 1 - TAIL)) }
         : null;
 
     // boundaries: the rule's answer under calm, typical, stormy and worst-ever swings from this asset's own history
-    const sorted = prodVols.slice().sort((x, y) => x - y);
+    const sorted = past.vols;
     const below = sorted.filter((v) => v < prod.vol).length;
     const scenarios = [
       { id: "calm", name: "As calm as its calmest tenth of days", vol: pct(sorted, 0.1) },
@@ -9864,7 +9911,7 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
         title +
         "</h2><ul class=shelf>" +
         syms
-          .filter((s) => Data.get(s))
+          .filter((s) => Data.tools.isSaved(s)) // reading each one's whole price history here took most of the page's time
           .map(link)
           .join("") +
         "</ul></section>"
@@ -10614,7 +10661,28 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   const DAY = 864e5;
-  const T = (iso) => Date.parse(String(iso).slice(0, 10) + "T00:00:00Z");
+  /* "2026-12-26" -> milliseconds. Each answer reads thousands of dates, so an ordinary date is worked out with
+     whole numbers (days since 1970 in the Gregorian calendar); anything unusual still goes to Date.parse. */
+  function T(iso) {
+    const s = String(iso);
+    if (s.length === 10 && s.charCodeAt(4) === 45 && s.charCodeAt(7) === 45) {
+      const D = (i) => {
+        const c = s.charCodeAt(i) - 48;
+        return c >= 0 && c <= 9 ? c : NaN;
+      };
+      let y = D(0) * 1000 + D(1) * 100 + D(2) * 10 + D(3);
+      const m = D(5) * 10 + D(6),
+        d = D(8) * 10 + D(9);
+      if (y >= 1600 && m >= 1 && m <= 12 && d >= 1 && d <= 28 + (m === 2 ? 0 : 2)) {
+        if (m <= 2) y--;
+        const era = Math.floor(y / 400),
+          yoe = y - era * 400,
+          doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+        return (era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468) * DAY;
+      }
+    }
+    return Date.parse(s.slice(0, 10) + "T00:00:00Z");
+  }
 
   // integrity checks
   // severity: "block" stops dependent answers, "warn" is shown with them.
@@ -10676,8 +10744,10 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
     // biggest gap between closes (weekends and holidays are normal; weeks are not)
     let gap = 0,
       gapAt = 0;
-    for (let i = 1; i < n; i++) {
-      const g = (T(h.dates[i]) - T(h.dates[i - 1])) / DAY;
+    for (let i = 1, was = T(h.dates[0]); i < n; i++) {
+      const now = T(h.dates[i]),
+        g = (now - was) / DAY;
+      was = now;
       if (g > gap) {
         gap = g;
         gapAt = i;
@@ -10999,7 +11069,7 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
         out.push(a[j] / a[i] - 1);
       }
       if (out.length < 30) return null;
-      const s = out.slice().sort((x, y) => x - y),
+      const s = Float64Array.from(out).sort(),
         q = (p) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
       return {
         days,
@@ -15648,6 +15718,12 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
     );
   };
 
+  // two sorted lists of numbers into one
+  function merge(p, q) {
+    const out = new Float64Array(p.length + q.length);
+    for (let i = 0, j = 0, k = 0; k < out.length; k++) out[k] = j >= q.length || (i < p.length && p[i] <= q[j]) ? p[i++] : q[j++];
+    return out;
+  }
   /* The Track-record agent: walk forward through the history and check past bands against what happened. */
   function trackRecord(X, days) {
     const { n, t, a } = X,
@@ -15666,11 +15742,14 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       first = -1,
       lastI = -1;
     const step = Math.max(21, Math.round(X.P / 4));
+    // `known` holds, in order of size, every past outcome already over by day k. Each step adds a few to it.
+    let known = new Float64Array(0),
+      i = 0;
     for (let k = Math.round(X.P * 5); k < n && fw[k] != null; k += step) {
-      const known = [];
-      for (let i = 0; i < k && end[i] >= 0 && end[i] <= k; i++) known.push(fw[i]);
+      const from = i;
+      while (i < k && end[i] >= 0 && end[i] <= k) i++;
+      if (i > from) known = merge(known, Float64Array.from(fw.slice(from, i)).sort());
       if (known.length < 250) continue;
-      known.sort((u, v) => u - v);
       const q = (pp) => known[Math.round(pp * (known.length - 1))];
       if (fw[k] >= q(0.05) && fw[k] <= q(0.95)) inside++;
       cnt++;
@@ -18894,8 +18973,19 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
         .map((p) => reEsc(p).replace(/\\\(s\\\)/g, "s?"))
         .join("((?:(?![.!?]\\s+[A-Z0-9<\"“«])[\\s\\S])+?)");
       const weight = r[0].replace(/\{\}|\(s\)/g, "").length;
-      // a rule that is mostly blanks ("{} of {}") only fits short pieces like evidence labels
-      return { re: new RegExp("^" + src + "$"), to: r[col], weight, short: weight < 7 && /\{\}/.test(r[0]) };
+      // the words of the rule that never change: a sentence without all of them can't fit it
+      const fixed = r[0].split(/\{\}|\(s\)/).filter((p) => p);
+      return {
+        src: "^" + src + "$",
+        re: null, // made the first time a sentence gets this far
+        starts: r[0].startsWith("{}") || !fixed.length ? "" : fixed[0],
+        ends: /(\{\}|\(s\))$/.test(r[0]) || !fixed.length ? "" : fixed[fixed.length - 1],
+        key: fixed.reduce((a, p) => (p.length > a.length ? p : a), ""), // the longest of them, the least likely to turn up by chance
+        to: r[col],
+        weight,
+        // a rule that is mostly blanks ("{} of {}") only fits short pieces like evidence labels
+        short: weight < 7 && /\{\}/.test(r[0]),
+      };
     })
     .sort((a, b) => b.weight - a.weight);
 
@@ -19015,10 +19105,13 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       return val(v);
     });
   }
+  /* The table has over a thousand rows and every sentence used to be tried against each one's pattern. Looking for
+     the row's own words first rules out nearly all of them, and the few left are tried in the same order as before. */
   function sentence(s) {
     for (const r of rules) {
       if (r.short && s.length > 32) continue;
-      const m = r.re.exec(s);
+      if (!s.startsWith(r.starts) || !s.endsWith(r.ends) || !s.includes(r.key)) continue;
+      const m = (r.re || (r.re = new RegExp(r.src))).exec(s);
       if (m) return fill(r.to, m.slice(1));
     }
     return null;
@@ -19051,7 +19144,8 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
 });
 
 </script>
-<script data-src="vendor/anthropic.js">
+<!-- kept as text and run by ai.js only when someone has saved an Anthropic key: it is 900 KB of code most visitors never use -->
+<script type="text/plain" data-src="vendor/anthropic.js">
 /* Anthropic TypeScript SDK 1.20.0 (Apache-2.0, github.com/anthropics/anthropic-sdk-typescript) and zod 4.6.7 (MIT, github.com/colinhacks/zod),
    bundled with esbuild into one browser script. Exposes window.CrosswindClaude = { Anthropic, betaZodOutputFormat, z }. Used only by ai.js,
    and only when someone saves their own API key in Settings. */
@@ -19187,7 +19281,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return saved;
   }
-  const C = () => window.CrosswindClaude;
+  /* Anthropic's own code is in the page as text (index.html) and runs the first time it is needed, so it doesn't
+     slow the page down for everyone who has no key. */
+  const lib = window.document && document.querySelector("script[type='text/plain'][data-src='vendor/anthropic.js'], script[type='text/plain'][src='vendor/anthropic.js']");
+  function run(code) {
+    const s = document.createElement("script");
+    if (code) s.textContent = code;
+    else s.src = "vendor/anthropic.js"; // index.html before build_site.py puts everything in one file
+    document.head.appendChild(s);
+  }
+  if (lib && !lib.textContent.trim()) run();
+  const C = () => {
+    if (!window.CrosswindClaude && lib && lib.textContent.trim()) run(lib.textContent);
+    return window.CrosswindClaude;
+  };
   const enabled = () => !!key() && !!C();
   const masked = () => {
     const k = key();
