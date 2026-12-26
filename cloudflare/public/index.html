@@ -12145,6 +12145,8 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
 
   // tried in this order on the folded question (talk.js fold)
   const TOPICS = [
+    ["verdict", /(buy|sell|hold)s?,? (sell|buy|hold)s?,? (or|and|yoxsa) (a )?(hold|sell|buy)|(is|call|rate|rated) (it |this |\S+ )?(as )?a (strong )?(buy|sell|hold) |(buy|sell) (or|vs) (hold|sell)|almaq,? satmaq|(покупать|купить),? (продавать|продать) или держать|покупать или продавать/],
+    ["drivers", /^(?!.*\d{4}).*(?:\b(reason|cause)s? .*(stock|share|price|coin|it|they)s? .*(up|down|rise|fall|move|change)|what (makes|moves|drives|affects|influences|pushes|causes) .*(stock|share|price|coin|it)s?|why (would|could|might|can|do|does) .*(up (or|and) down|rise (or|and) fall)|(sebeb|niye)\S* .*(qalxib|qalxir|qalxa|artib|artir|arta) .*(dus|azal)|(qalx|art)\S* .*(dus|azal)\S* sebeb|qiymet\S* ne (deyisir|teyin edir)|(причин|почему|из-за чего|от чего)\S* .*(раст|вырас|поднима|вверх)\S* .*(пада|упа|опуска|вниз)|что (движет|влияет на) )/],
     ["stoploss", /stop-? ?loss|стоп-?лосс/],
     ["kelly", /kelly|келли/],
     ["parity", /risk parity|паритет риска/],
@@ -12347,6 +12349,17 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
     mixGrow: S("The mix grew {} a year, and {} alone {}.", "Qarışıq ildə {0}, tək {1} isə {2} artıb.", "Смесь росла на {0} в год, а один {1} — на {2}."),
     mixWhy: S("It works when the two don't fall at the same time. Their daily moves had a correlation of {}.", "Bu, ikisi eyni vaxtda düşməyəndə işləyir. Onların gündəlik hərəkətlərinin korrelyasiyası {0} olub.", "Это работает, когда они не падают одновременно. Корреляция их дневных движений была {0}."),
     beta: S("Over the last {} years, {} had a beta of {} to the S&P 500 and a correlation of {}. A beta of {} means that when the market moved 1%, it moved about {} the same way on average.", "Son {0} ildə {1} üçün S&P 500-ə nisbətən beta {2}, korrelyasiya {3} olub. Betanın {4} olması o deməkdir ki, bazar 1% hərəkət edəndə o, orta hesabla eyni istiqamətdə təxminən {5} hərəkət edib.", "За последние {0} лет у {1} бета к S&P 500 была {2}, а корреляция {3}. Бета {4} значит, что при движении рынка на 1% он в среднем двигался туда же примерно на {5}."),
+    drivers: S("A price goes up when more people want to buy than sell, and down when more want to sell. These are the usual reasons they change their minds:", "Almaq istəyənlər satmaq istəyənlərdən çox olanda qiymət qalxır, satmaq istəyənlər çox olanda düşür. İnsanların fikrini adətən bunlar dəyişir:", "Цена растёт, когда желающих купить больше, чем желающих продать, и падает, когда больше желающих продать. Вот что обычно меняет их мнение:"),
+    driverOwn: S("News about the thing itself. For a company that means its profits, its products and what it says about the months ahead. For a coin it means new rules or how many people use it.", "Aktivin özü haqqında xəbərlər. Şirkət üçün bu, mənfəəti, məhsulları və qarşıdakı aylar haqqında dedikləridir. Kripto üçün isə yeni qaydalar və ya ondan neçə nəfərin istifadə etməsidir.", "Новости о самом активе. Для компании это прибыль, продукты и то, что она говорит о ближайших месяцах. Для монеты — новые правила или число её пользователей."),
+    driverRates: S("Interest rates. When safe savings pay more, risky things often look less attractive, and the reverse.", "Faiz dərəcələri. Təhlükəsiz əmanət daha çox gəlir gətirəndə riskli aktivlər çox vaxt daha az cəlbedici görünür və əksinə.", "Процентные ставки. Когда надёжные вклады приносят больше, рискованные активы часто кажутся менее привлекательными, и наоборот."),
+    driverMood: S("The mood of the whole market. Fear or excitement can move almost everything at once.", "Bütün bazarın əhvalı. Qorxu və ya həyəcan demək olar hər şeyi eyni anda hərəkət etdirə bilər.", "Настроение всего рынка. Страх или азарт могут двигать почти всё сразу."),
+    driverSurprise: S("Surprises. A price already includes what people expect, so good news can still bring a fall if they hoped for more.", "Gözlənilməz xəbərlər. Qiymət insanların gözləntisini artıq nəzərə alır, ona görə daha yaxşısını gözləyirdilərsə, yaxşı xəbər də eniş gətirə bilər.", "Неожиданности. Цена уже учитывает ожидания, поэтому даже хорошая новость может вызвать падение, если надеялись на большее."),
+    driverShare: S("Over the last {} years, the whole market explained about {} of {}'s daily moves. The rest was its own.", "Son {0} ildə bütün bazar {2} aktivinin gündəlik hərəkətlərinin təxminən {1} hissəsini izah edib. Qalanı özünə aiddir.", "За последние {0} лет весь рынок объяснял около {1} дневных движений {2}. Остальное — его собственное."),
+    driverNoNews: S("We only read prices, not news, so we can't tell you which of these is moving {} right now.", "Biz yalnız qiymətləri oxuyuruq, xəbərləri yox, ona görə {0} aktivini indi bunlardan hansının hərəkət etdirdiyini deyə bilmərik.", "Мы читаем только цены, а не новости, поэтому не можем сказать, что из этого движет {0} прямо сейчас."),
+    verdict: S("We won't call {} a buy, a sell or a hold. That depends on your money, your goals and your timeline, which we can't see. Here is what its prices say on each side.", "Biz {0} üçün «al», «sat» və ya «saxla» demirik. Bu, sizin pulunuzdan, məqsədinizdən və vaxtınızdan asılıdır, biz isə bunları görmürük. Qiymətlərin hər iki tərəf üçün dediyi budur.", "Мы не скажем, покупать, продавать или держать {0}. Это зависит от ваших денег, целей и сроков, а мы их не видим. Вот что его цены говорят в пользу каждой стороны."),
+    verdictFor: S("Points in its favour:", "Lehinə olanlar:", "Что говорит за:"),
+    verdictAgainst: S("Points against it:", "Əleyhinə olanlar:", "Что говорит против:"),
+    verdictNoFor: S("We found nothing in its favour among the numbers we check first.", "İlk yoxladığımız rəqəmlər arasında lehinə heç nə tapmadıq.", "Среди чисел, которые мы проверяем первыми, ничего в его пользу не нашлось."),
     betaSelf: S("{} is the S&P 500 fund itself, so its beta and correlation with the market are 1 by definition.", "{0} S&P 500 fondunun özüdür, ona görə bazarla beta və korrelyasiyası tərifə görə 1-dir.", "{0} — это и есть фонд S&P 500, поэтому его бета и корреляция с рынком по определению равны 1."),
     betaNone: S("We don't have enough shared days with the S&P 500 to measure that for {}.", "{0} üçün bunu ölçməyə S&P 500 ilə kifayət qədər ortaq gün yoxdur.", "Для {0} не хватает общих дней с S&P 500, чтобы это измерить."),
     betaRest: S("The market explained about {} of its daily moves. The rest was its own.", "Bazar onun gündəlik hərəkətlərinin təxminən {0} hissəsini izah edib. Qalanı özünə aiddir.", "Рынок объяснял около {0} его дневных движений. Остальное — его собственное."),
@@ -12867,6 +12880,35 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       c.calc(T.beta(yrs, f.sym, b(num(r.beta)), b(num(r.corr)), num(r.beta), pct(r.beta / 100, 2)), ev);
       c.calc(T.betaRest(b(share(r.corr * r.corr))), ev);
       c.counter.push(T.past());
+    };
+    // why prices move at all, and how much of this one's moves came from the whole market
+    A.drivers = (c, x) => {
+      const { X, f, ctx } = x;
+      const point = (t) => {
+        c.infer(t);
+        c.claims[c.claims.length - 1].li = true;
+      };
+      c.infer(T.drivers());
+      [T.driverOwn(), T.driverRates(), T.driverMood(), T.driverSurprise()].forEach(point);
+      const P = f.sym !== "SPY" && ctx.Data && ctx.Data.get("SPY"),
+        yrs = Math.min(5, Math.floor((X.t[X.last] - X.t[0]) / DAY / 365)),
+        r = P && yrs >= 2 && Apex.relate(x.h, P, yrs * 365);
+      if (r) c.calc(T.driverShare(yrs, b(share(r.corr * r.corr)), f.sym), [X.ev("Days compared", X.last, r.pairs.toLocaleString("en-US"))]);
+      c.unknown(T.driverNoNews(f.sym));
+    };
+    // "buy, sell or hold?": no verdict, but what the prices say for and against
+    A.verdict = (c, x) => {
+      c.refuse(T.verdict(x.f.sym));
+      const from = c.claims.length;
+      A.overview(c, x);
+      const all = c.claims.splice(from),
+        side = (s) => all.filter((cl) => cl.side === s).map((cl) => Object.assign(cl, { li: true }));
+      const good = side("good"),
+        bad = side("bad");
+      c.infer(good.length ? T.verdictFor() : T.verdictNoFor());
+      c.claims.push(...good);
+      if (bad.length) c.infer(T.verdictAgainst());
+      c.claims.push(...bad, ...all.filter((cl) => !cl.li));
     };
     A.measures = (c) => {
       c.infer(T.measures());
@@ -13745,6 +13787,9 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
     future: [
       /\bwill (it |they |this |that )?(rise|fall|go|climb|drop|recover|keep|continue|reach|hit|crash|grow|double|bounce)\b/,
       /\b(rise|go up|grow|recover|happen) again\b/,
+      /\bwhat will (\S+ ){0,3}(price|cost|be worth)\b/,
+      /\b(end|ending|final|closing) price (be|prediction|forecast|target)\b/,
+      /\bprice (be )?(at|by) the end of\b/,
       "will it",
       "going to",
       "predict",
@@ -18036,6 +18081,9 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
       "Range of 1-year outcomes?",
       "Compare with the S&P 500",
       "How much would Crosswind put in?",
+      "Why would it go up or down?",
+      "What will the end price be?",
+      "Why is it a buy, sell or hold?",
       "Is " + (f.rule ? f.rule.level : 15) + "% right for me?",
       "When does this rule fail?",
       "How do you know?",
@@ -18824,6 +18872,9 @@ window.CROSSWIND_SCREEN = {"rows":[{"s":"SPY","n":"State Street SPDR S&P 500 ETF
   ["Give me an overview", "Ümumi icmal ver", "Дай общий обзор"],
   ["What was its biggest fall?", "Ən böyük enişi nə qədər olub?", "Каким было самое большое падение?"],
   ["What if I invested $1,000 a year ago?", "Bir il əvvəl $1,000 qoysaydım nə olardı?", "Что, если бы я вложил $1,000 год назад?"],
+  ["Why would it go up or down?", "Niyə qalxa və ya düşə bilər?", "Почему он может вырасти или упасть?"],
+  ["What will the end price be?", "Son qiyməti nə qədər olacaq?", "Какой будет его конечная цена?"],
+  ["Why is it a buy, sell or hold?", "Niyə almaq, satmaq və ya saxlamaq olar?", "Почему его покупать, продавать или держать?"],
   ["Range of 1-year outcomes?", "1 illik nəticələrin aralığı?", "Диапазон исходов за 1 год?"],
   ["Compare with the S&P 500", "S&P 500 ilə müqayisə et", "Сравни с S&P 500"],
   ["How much would Crosswind put in?", "Crosswind nə qədər qoyardı?", "Сколько вложил бы Crosswind?"],
